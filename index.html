@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Tanker Pertamina 45K 3D</title>
+<meta name="claude:search" content="Interactive 3D viewer of a 45,000 DWT oil tanker in Pertamina livery under way at sea. Real-time ocean with planar reflections, wake, spray, volumetric clouds and light, soft shadows, plus a progressive path tracing mode. Orbit, change time of day, speed, waves and clouds, isolate parts, and show dimensions or compartments.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#c3ced6;--ink:#0e162b;--panel:#f4f7f8f0;--line:#0e162b26;--red:#8e342c;--head:var(--ink);--glow:var(--bg);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 Barlow,"Segoe UI",sans-serif;overflow:hidden}
+body.wire{--bg:#0d1b33;--ink:#e9f3f8;--panel:#14264af0;--line:#ffffff2e;color-scheme:dark}
+body.sky{--head:#fff;--glow:#0e2238b0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
+:focus-visible{outline:3px solid #e5a91c;outline-offset:-3px}
+[hidden]{display:none!important}
+</style></head><body>
+<style>
+#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;left:24px;top:20px;pointer-events:none;max-width:calc(100% - 48px);color:var(--head);text-shadow:0 0 3px var(--glow),0 1px 14px var(--glow),0 0 26px var(--glow)}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+header p{margin:0}
+#note{display:inline-block;margin-top:10px;background:var(--ink);color:var(--bg);padding:4px 10px;border-radius:4px;text-shadow:none;font-weight:600;font-variant-numeric:tabular-nums}
+#labels span{position:fixed;left:0;top:0;pointer-events:none;background:#0e162b;color:#fff;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap;will-change:transform}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,80vw);text-align:center}
+#load i{display:block;height:6px;background:var(--line);margin-top:10px;border-radius:3px;overflow:hidden}
+#load b{display:block;height:100%;width:0;background:var(--red)}
+</style>
+<canvas id="c" aria-label="Model 3D kapal tanker di laut, seret untuk memutar"></canvas>
+<header><h1>Tanker minyak 45.000 DWT</h1><p id="stat">LOA 182,50 m, lebar 32,20 m, sarat 11,50 m</p><div id="note" role="status" hidden></div></header>
+<div id="labels"></div>
+<div id="load"><span id="lt">Memuat model 3D</span><i><b id="lb"></b></i></div>
+<style>
+aside{position:fixed;right:16px;top:16px;width:262px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 92px)}
+aside details{background:var(--panel);border-radius:8px;overflow:auto;flex:0 1 auto}aside details:not([open]){flex:none}
+aside summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}
+#sliders label{display:grid;grid-template-columns:1fr auto;padding:4px 14px 2px;font-size:14px}
+#sliders input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--red);cursor:pointer}
+#sliders output{font-variant-numeric:tabular-nums;font-weight:600}
+#fxs{border-top:1px solid var(--line);margin-top:6px;padding:4px 0}
+#fxs label{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 14px;font-size:14px;cursor:pointer}
+aside input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex:none}
+.set{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-left:14px;font-size:14px;min-height:44px}
+.set select{font-size:16px;font-weight:600}
+.set select option{color:#0e162b;background:#fff}
+.file{cursor:pointer;gap:8px;padding-right:14px}.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file:focus-within{outline:3px solid #e5a91c;outline-offset:-3px}
+.row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.row label{display:grid;place-items:center;width:44px;height:40px;cursor:pointer}
+.row button{flex:1;text-align:left;padding:0 10px 0 0;min-height:40px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.row button:hover{text-decoration:underline}
+#bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
+#bar>div{display:flex;background:var(--panel);border-radius:8px;overflow:auto hidden;max-width:100%;pointer-events:auto;scrollbar-width:none}
+#bar button[aria-pressed=true]{background:#0e162b;color:#fff}
+body.wire #bar button[aria-pressed=true]{background:#e9f3f8;color:#0d1b33}
+@media(max-width:1000px){aside{top:auto;bottom:176px;right:12px;width:auto;flex-direction:row;align-items:flex-end;max-height:none}aside details[open]{width:min(270px,62vw);max-height:46vh}}
+@media(min-width:1001px) and (max-width:1290px){#bar{right:294px;justify-content:flex-start}}
+@media(max-width:760px){header{left:16px;top:14px}#bar{left:8px;right:8px;bottom:10px;gap:6px}#bar button{padding:0 11px;font-size:14px}}
+@media(min-width:761px) and (max-width:1000px){aside{bottom:128px}}
+</style>
+<aside>
+<details id="fxp"><summary>Suasana dan efek</summary><div id="sliders"></div><div id="fxs"></div>
+<label class="set">Kualitas<select id="qual"><option value="auto">Otomatis</option><option value="hemat">Hemat</option><option value="tinggi">Tinggi</option></select></label>
+<label class="set file">Langit HDRI<b id="hn">Pilih .hdr</b><input type="file" id="hdr" accept=".hdr"></label></details>
+<details id="parts"><summary>Komponen</summary></details>
+</aside>
+<nav id="bar"><div id="modes"></div><div id="views"></div><div id="opts"></div></nav>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body></html>

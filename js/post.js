@@ -1,0 +1,46 @@
+// Pasca-proses: ambient occlusion, cahaya volumetrik, bloom, tone mapping, dan FXAA.
+import * as T from 'three';
+import {FXAAShader} from 'three/addons/shaders/FXAAShader.js';
+import {Pass,rt,U,IGN} from './common.js';
+import {SUNSH} from './water.js';
+const Z=`uniform sampler2D depT;uniform vec2 nf;uniform mat4 ip;float vz(float d){return nf.x*nf.y/((nf.y-nf.x)*d-nf.y);}
+vec3 vp(vec2 q){float d=textureLod(depT,q,0.).x,z=vz(d);vec4 c=ip*vec4(q*2.-1.,1.,1.);return c.xyz/c.w*(z/(c.z/c.w));}\n`;
+const AO=Z+IGN+`uniform vec2 px;uniform float foc;void main(){float d0=textureLod(depT,vUv,0.).x;if(d0>=1.){gl_FragColor=vec4(1.);return;}vec3 p=vp(vUv);vec3 l=p-vp(vUv-vec2(px.x,0.)),r=vp(vUv+vec2(px.x,0.))-p,b=p-vp(vUv-vec2(0.,px.y)),t=vp(vUv+vec2(0.,px.y))-p;
+ vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));float a=ign(gl_FragCoord.xy)*6.2831853,s=0.;const int N=14;p+=n*(-p.z*.0012);
+ for(int k=0;k<2;k++){float R=k==0?1.1:5.5,rs=min(R*foc/-p.z,.22),o=0.;if(rs<px.y*1.5)continue;for(int i=0;i<N;i++){float f=(float(i)+.5)/float(N),h=f*6.2831853*3.+a+float(k)*2.;vec2 q=vUv+vec2(cos(h)*px.x/px.y,sin(h))*rs*f;vec3 v=vp(q)-p;float vv=dot(v,v);o+=max(dot(v,n)-.02*R,0.)/(vv+.02*R*R)*smoothstep(R*R,0.,vv);}s+=o*R/float(N)*(k==0?1.35:1.7);}
+ gl_FragColor=vec4(clamp(exp(-s*1.15),0.,1.),0.,0.,1.);}`;
+const BLUR=`uniform sampler2D src,depT;uniform vec2 dir,nf;float vz(float d){return nf.x*nf.y/((nf.y-nf.x)*d-nf.y);}void main(){float z=vz(texture2D(depT,vUv).x);vec4 s=vec4(0.);float w=0.;for(int i=-3;i<=3;i++){vec2 q=vUv+dir*float(i);float k=exp(-float(i*i)*.16)*exp(-abs(vz(texture2D(depT,q).x)-z)/(.004*abs(z)+.12));s+=texture2D(src,q)*k;w+=k;}gl_FragColor=s/max(w,1e-4);}`;
+const COMP=`uniform sampler2D col,ao;uniform float aoOn;void main(){vec4 c=texture2D(col,vUv);float a=mix(1.,texture2D(ao,vUv).r,aoOn),l=dot(c.rgb,vec3(.3,.6,.1));a=mix(a,sqrt(a),smoothstep(1.,5.,l));gl_FragColor=vec4(c.rgb*mix(vec3(a),vec3(1.),c.rgb/(c.rgb+4.)*(1.-a)),1.);}`;
+// sinar matahari yang menembus kabut tipis: raymarch melalui shadow map kapal dan bayangan awan
+const VOL=SUNSH+Z+IGN+`uniform mat4 cw;uniform vec3 cp,sunCol,amb;uniform float sea,dens;uniform int NS;
+void main(){vec3 v=vp(vUv);float d=textureLod(depT,vUv,0.).x;vec3 dir=normalize((cw*vec4(v,0.)).xyz);float L=d>=1.?6000.:length(v);if(sea>.5&&dir.y<0.)L=min(L,cp.y/-dir.y);float mu=dot(dir,sunDir),g=.72,ph=.0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)+.022,j=ign(gl_FragCoord.xy);vec3 S=vec3(0.);float T=1.;
+ // lintasan panjang: berkas cahaya di sela awan
+ float D=min(L,6000.),t0=0.;for(int i=0;i<12;i++){float a=(float(i)+1.)/12.,t1=D*a*a,dt=t1-t0,t=t0+dt*j;t0=t1;vec3 p=cp+dir*t;float b=.00011*dens*exp(-max(p.y,0.)/260.);float vis=cloudSh(p);S+=T*b*dt*(sunCol*ph*vis+amb*.075);T*=exp(-b*dt);}
+ // sekitar kapal: berkas di antara bangunan atas
+ float b=dot(cp,dir),c=dot(cp,cp)-118.*118.,h=b*b-c;if(h>0.){h=sqrt(h);float a=max(0.,-b-h),e=min(L,-b+h);if(e>a){float dt=(e-a)/float(NS);for(int i=0;i<NS;i++){vec3 p=cp+dir*(a+dt*(float(i)+j));float r=dot(p,p)/13924.,q=.0011*dens*(1.-r)*(1.-r)*exp(-max(p.y,0.)/55.);vec4 s=shMat*vec4(p,1.);float vis=shOn>0.?shRaw(s.xyz):1.;S+=T*q*dt*(sunCol*ph*vis+amb*.075);T*=exp(-q*dt);}}}
+ gl_FragColor=vec4(S,T);}`;
+const DOWN=`uniform sampler2D src;uniform vec2 px;uniform float first;void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.);vec4 c=texture2D(src,vUv+o*px);if(first>0.)c.rgb=min(c.rgb,vec3(60.));s+=c;}gl_FragColor=s*.25;}`;
+const UP=`uniform sampler2D src,big;uniform vec2 px;void main(){vec4 s=texture2D(src,vUv)*4.;for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.);s+=texture2D(src,vUv+o*px)*2.+texture2D(src,vUv+vec2(i<2?o.x:0.,i<2?0.:o.x)*px*1.4)*1.;}gl_FragColor=mix(texture2D(big,vUv),s/16.,.62);}`;
+const FIN=IGN+`uniform sampler2D col,vol,blm;uniform float ex,volOn,blOn;vec3 fit(vec3 v){vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.432951)+.238081;return a/b;}
+void main(){vec3 c=texture2D(col,vUv).rgb;if(volOn>0.){vec4 v=texture2D(vol,vUv);c=c*v.a+v.rgb;}c=mix(c,texture2D(blm,vUv).rgb,.055*blOn);c*=ex;
+ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=fit(c);c=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);
+ c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(ign(gl_FragCoord.xy)-.5)/255.,1.);}`;
+export class Post{
+  constructor(R,sky,ocean,q){this.R=R;this.q=q;const s=ocean.s,dep=U(null),nf=s.nf,ip=U(new T.Matrix4()),px=U(new T.Vector2());this.dep=dep;this.ip=ip;
+    this.ao=new Pass(AO,{depT:dep,nf,ip,px,foc:U(1)});this.bl=new Pass(BLUR,{src:U(null),depT:dep,nf,dir:U(new T.Vector2())});this.co=new Pass(COMP,{col:U(null),ao:U(null),aoOn:U(1)});
+    this.vo=new Pass(VOL,{shMap:s.shMap,clT:s.clT,shMat:s.shMat,shOn:s.shOn,clExt:s.clExt,sunDir:s.sunDir,sunCol:s.sunCol,amb:s.amb,depT:dep,nf,ip,cw:U(new T.Matrix4()),cp:U(new T.Vector3()),sea:U(1),dens:U(1),NS:U(q.vol)});
+    this.dn=new Pass(DOWN,{src:U(null),px:U(new T.Vector2()),first:U(0)});this.up=new Pass(UP,{src:U(null),big:U(null),px:U(new T.Vector2())});
+    this.fi=new Pass(FIN,{col:U(null),vol:U(null),blm:U(null),ex:U(.2),volOn:U(1),blOn:U(1)});
+    this.fx=new Pass('',{});this.fx.m.dispose();this.fx.m=this.fx.q.material=new T.ShaderMaterial({uniforms:T.UniformsUtils.clone(FXAAShader.uniforms),vertexShader:'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:FXAAShader.fragmentShader,depthTest:false,depthWrite:false})}
+  size(w,h){for(const t of this.all||[])t.dispose();const q=this.q,hw=Math.max(4,w>>1),hh=Math.max(4,h>>1);this.w=w;this.h=h;
+    this.main=rt(w,h,{depthBuffer:true,samples:q.msaa});this.main.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);this.comp=rt(w,h);this.aoA=rt(hw,hh);this.aoB=rt(hw,hh);this.vA=rt(hw,hh);this.vB=rt(hw,hh);this.ldr=rt(w,h,{type:T.UnsignedByteType});
+    this.mD=[];this.mU=[];let a=hw,b=hh;for(let i=0;i<6&&b>6;i++){this.mD.push(rt(a,b));if(i)this.mU.push(rt(this.mD[i-1].width,this.mD[i-1].height));a=Math.max(2,a>>1);b=Math.max(2,b>>1)}
+    this.all=[this.main,this.comp,this.aoA,this.aoB,this.vA,this.vB,this.ldr,...this.mD,...this.mU];this.dep.value=this.main.depthTexture}
+  camera(c){this.ip.value.copy(c.projectionMatrixInverse);this.vo.u.cw.value.copy(c.matrixWorld);this.vo.u.cp.value.copy(c.position);this.ao.u.foc.value=.5/Math.tan(c.fov*Math.PI/360)}
+  blur(src,a,b,k){const u=this.bl.u;u.src.value=src.texture;u.dir.value.set(k/a.width,0);this.bl.render(this.R,b);u.src.value=b.texture;u.dir.value.set(0,k/a.height);this.bl.render(this.R,a)}
+  occlusion(on){if(on){this.ao.u.px.value.set(1/this.aoA.width,1/this.aoA.height);this.ao.render(this.R,this.aoA);this.blur(this.aoA,this.aoA,this.aoB,1)}const u=this.co.u;u.col.value=this.main.texture;u.ao.value=this.aoA.texture;u.aoOn.value=on?1:0;this.co.render(this.R,this.comp)}
+  volume(sea){this.vo.u.sea.value=sea?1:0;this.vo.render(this.R,this.vA);this.blur(this.vA,this.vA,this.vB,1.3)}
+  finish(src,vol,ex){const d=this.dn.u,p=this.up.u;let s=src;this.mD.forEach((t,i)=>{d.src.value=s;d.px.value.set(.5/t.width,.5/t.height);d.first.value=i?0:1;this.dn.render(this.R,t);s=t.texture});
+    for(let i=this.mU.length-1;i>=0;i--){p.src.value=s;p.big.value=this.mD[i].texture;p.px.value.set(1/this.mD[i+1].width,1/this.mD[i+1].height);this.up.render(this.R,this.mU[i]);s=this.mU[i].texture}
+    const f=this.fi.u;f.col.value=src;f.vol.value=this.vA.texture;f.volOn.value=vol?1:0;f.blm.value=s;f.ex.value=ex;this.fi.render(this.R,this.ldr);const x=this.fx.m.uniforms;x.tDiffuse.value=this.ldr.texture;x.resolution.value.set(1/this.w,1/this.h);this.fx.render(this.R,null)}
+}
