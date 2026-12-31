@@ -30,7 +30,7 @@ vec3 wake(vec2 p,float dist){float s2=spd*spd;vec3 w=vec3(0.);if(spd>.12)w=kelv(
  float b=1.5*s2*exp(-max(dist,0.)/3.4)*smoothstep(60.,86.,p.x)*smoothstep(96.,88.,p.x);w.x+=b;w.z+=-b/3.4*(p.y<0.?-1.:1.)*.8;w.y+=b*.12;
  float g=exp(-dot(p,p)/42000.);w.x+=(bob.x+bob.y*p.x+bob.z*p.y)*g;w.yz+=bob.yz*g;return w;}
 `;
-const FOAM=HEIGHT+`uniform sampler2D prev,pat;uniform float dt,t,U;
+const FOAM=HEIGHT+`uniform sampler2D prev,pat;uniform float dt,t,U;uniform vec4 spl[8];
 void main(){vec2 p=vec2(mix(-470.,130.,vUv.x),(vUv.y-.5)*200.);vec4 f=flow(p);float wk=exp(-pow(p.y/(9.+max(0.,-88.-p.x)*.05),2.))*smoothstep(-86.,-94.,p.x);
  vec2 nz=texture2D(pat,p/37.+vec2(t*.03*U*.2,0.)).gb-.5;vec2 v=f.xy*U+nz*U*(.12+.55*wk);vec2 q=p-v*dt;vec2 s=vec2((q.x+470.)/600.,q.y/200.+.5);
  float a=s.x>1.?0.:texture2D(prev,s).r;float bl=(texture2D(prev,s+vec2(.0012,0.)).r+texture2D(prev,s-vec2(.0012,0.)).r+texture2D(prev,s+vec2(0.,.0035)).r+texture2D(prev,s-vec2(0.,.0035)).r)*.25;a=mix(a,bl,min(1.,dt*.5));
@@ -39,7 +39,7 @@ void main(){vec2 p=vec2(mix(-470.,130.,vUv.x),(vUv.y-.5)*200.);vec4 f=flow(p);fl
  float arm=abs(p.y)-(1.5+(88.-p.x)*.30);src+=exp(-pow((d-1.2-(88.-p.x)*.085)/(.7+(88.-p.x)*.018),2.))*smoothstep(28.,82.,p.x)*step(p.x,89.)*.75*(.1+g*g*2.);
  src+=exp(-max(d,0.)/.5)*.16*step(-92.,p.x)*step(p.x,80.)*g;
  src+=exp(-pow(p.y/6.5,2.))*smoothstep(-101.,-93.,p.x)*smoothstep(-89.,-92.,p.x)*(.16+.75*g*g*1.6)*(.7+.6*ph);
- a+=src*s2*dt*(.5+g);gl_FragColor=vec4(d<-.6?0.:clamp(a,0.,1.05),0.,0.,1.);}`;
+ a+=src*s2*dt*(.5+g);for(int i=0;i<8;i++){vec2 o=p-spl[i].xy;a+=spl[i].w*exp(-dot(o,o)/max(spl[i].z*spl[i].z,.01))*(.4+g);}gl_FragColor=vec4(d<-.6?0.:clamp(a,0.,1.05),0.,0.,1.);}`;
 export const SUNSH=`#include <packing>
 uniform sampler2D shMap,clT;uniform mat4 shMat;uniform float shOn,clExt;uniform vec3 sunDir;
 float cloudSh(vec3 p){vec2 g=p.xz-sunDir.xz/max(sunDir.y,.12)*p.y;return textureLod(clT,g/clExt+.5,0.).r;}
@@ -48,11 +48,11 @@ float shRaw(vec3 c){return any(lessThan(c.xy,vec2(0.)))||any(greaterThan(c.xy,ve
 const VIEWZ=`uniform sampler2D depT;uniform vec2 nf;float vz(float d){return nf.x*nf.y/((nf.y-nf.x)*d-nf.y);}\n`;
 const WV=HEIGHT+`varying vec3 wp;varying vec2 p0;varying vec4 rc;uniform mat4 iv,refM;void main(){vec2 n=position.xy;vec4 h=iv*vec4(n,1.,1.);vec3 d=normalize(h.xyz/h.w-cameraPosition);d.y=min(d.y,-cameraPosition.y/26000.);float t=cameraPosition.y/-d.y;vec3 p=cameraPosition+d*t;p0=p.xz;
  float fade=exp(-t/1600.);vec3 q,nn;float J;swell(p0,fade,q,nn,J);vec4 f=flow(p0);vec3 w=wake(p0,f.z);float k=smoothstep(-1.,5.,f.z);wp=vec3(p.x+q.x*k,q.y+w.x,p.z+q.z*k);rc=refM*vec4(wp.x,wp.y*.25,wp.z,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
-const WF=SUNSH+SKY+VIEWZ+HEIGHT+`varying vec3 wp;varying vec2 p0;varying vec4 rc;uniform sampler2D colT,refT,rip,foamT,pat;uniform vec2 res;uniform vec3 sunCol,amb;uniform float t,U,drift,sssOn,refOn;
+const WF=SUNSH+SKY+VIEWZ+HEIGHT+`varying vec3 wp;varying vec2 p0;varying vec4 rc;uniform sampler2D colT,refT,rip,foamT,pat;uniform vec2 res;uniform vec3 sunCol,amb;uniform float t,U,drift,sssOn,refOn,fogA;
 vec3 rp(vec2 p,float S,float r){float c=cos(r),s=sin(r);vec3 v=texture2D(rip,mat2(c,s,-s,c)*p/S).xyz;return vec3(mat2(c,-s,s,c)*v.xy/S,v.z);}
 vec3 ripples(vec2 p){float a=t;return rp(p+vec2(.9,.35)*a,23.,.4)*3.3+rp(p+vec2(-.5,.8)*a,9.1,1.9)*1.25+rp(p+vec2(.6,-.6)*a*.8,3.3,3.1)*.34;}
 void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(V);V/=D;float sz=-vz(texture2D(depT,uv).x),wz=1./gl_FragCoord.w;if(sz<wz-.02)discard;
- float fade=exp(-D/1600.);vec3 q,n;float J;swell(p0,fade,q,n,J);vec4 f=flow(p0);vec3 w=wake(p0,f.z);n.xz-=w.yz;
+ float fade=exp(-D/1600.);vec3 q,n;float J;swell(p0,fade,q,n,J);vec4 f=flow(p0);vec3 w=wake(p0,f.z);n.xz-=w.yz;float far=smoothstep(350.,2600.,D);n.xz*=1.-.82*far;
  // flow map: dua fase yang saling memudar menggeser riak mengikuti arus di sekitar lambung
  vec2 dev=(f.xy-vec2(-1.,0.))*U,ps=p0+vec2(drift,0.);const float P=2.6;float a=fract(t/P),b=fract(t/P+.5),m=abs(a-.5)*2.;vec2 o1=ps-dev*(a-.5)*P,o2=ps-dev*(b-.5)*P+vec2(5.3,2.7);
  vec3 r=mix(ripples(o1),ripples(o2),m);float lod=1./(1.+D*D/220000.);n.xz-=r.xy*.125*(.35+.65*wAmp)*lod;n=normalize(n);
@@ -61,22 +61,22 @@ void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(
  if(shOn>0.){float s=0.,g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283;for(int i=0;i<8;i++){float R=sqrt((float(i)+.5)/8.)*.0035,h=float(i)*2.39996+g;s+=shRaw(vec3(sc.xy+n.xz*.004+R*vec2(cos(h),sin(h)),sc.z-.0015));}sh*=s/8.;}
  vec3 sun=sunCol*sh,ir=(sun*max(sunDir.y,0.)+amb*3.14159)*.3183;
  // refleksi: langit HDR + pantulan planar kapal
- vec3 R=reflect(-V,n);R.y=abs(R.y)+.015;R=normalize(R);vec3 rf=skyMap(R).rgb;vec2 ru=rc.xy/rc.w+n.xz*vec2(.11,.16)*min(1.,60./D+.25);vec4 pr=texture2D(refT,ru)*refOn;rf=pr.rgb+rf*(1.-pr.a);
+ vec3 R=reflect(-V,n);R.y=abs(R.y)+.015;R=normalize(R);vec3 rf=skyMap(R).rgb;vec2 ru=rc.xy/rc.w+n.xz*vec2(.11,.16)*min(1.,60./D+.25);vec4 pr=texture2D(refT,ru)*refOn*smoothstep(0.,.02,min(min(ru.x,1.-ru.x),min(ru.y,1.-ru.y)));rf=pr.rgb+rf*(1.-pr.a);
  // pembiasan + serapan air
- vec2 ou=uv+n.xz*.035*min(1.,40./D);float oz=-vz(texture2D(depT,ou).x);if(oz<wz)ou=uv,oz=sz;float dep=oz>20000.?1e4:(oz-wz)*D/wz;vec3 ab=exp(-dep*vec3(.42,.12,.095));
+ vec2 ou=uv+n.xz*.035*min(1.,40./D);float oz=-vz(texture2D(depT,ou).x);if(oz<wz)ou=uv,oz=sz;float dep=oz>20000.?1e4:(oz-wz)*D/wz;vec3 ab=exp(-dep*(vec3(.42,.12,.095)+V.y*vec3(.34,.13,.1)));
  vec3 deep=ir*vec3(.012,.052,.066);vec3 body=oz>20000.?deep:texture2D(colT,ou).rgb*ab*vec3(.8,.95,1.)+deep*(1.-ab);
  // hamburan bawah permukaan: matahari menembus puncak ombak
  float bk=pow(max(dot(-V,normalize(sunDir+n*.3)),0.),3.),crest=clamp((q.y+w.x)*.8+.35+r.z*.05,0.,1.6);
  body+=sssOn*sun*vec3(.008,.062,.056)*(bk*crest*.8+.11*crest*max(sunDir.y,.1)*(1.-n.y+.12)*2.);
  vec3 c=mix(body,rf,F);
- float ro=mix(.24,.09,lod),al=ro*ro;vec3 H=normalize(V+sunDir);float nh=max(dot(n,H),0.),dn=nh*nh*(al*al-1.)+1.;c+=sun*min(al*al/(3.14159*dn*dn)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*.25/max(nv,.12),30.);
+ float ro=mix(.24,.09,lod),al=ro*ro;vec3 H=normalize(V+sunDir);float nh=max(dot(n,H),0.),dn=nh*nh*(al*al-1.)+1.;c+=sun*mix(1.,.25,far)*min(al*al/(3.14159*dn*dn)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*.25/max(nv,.12),30.);
  // buih
  float fo=0.;vec2 fu=vec2((p0.x+470.)/600.,p0.y/200.+.5);if(fu.x>0.&&fu.x<1.&&abs(fu.y-.5)<.5)fo=texture2D(foamT,fu).r*smoothstep(0.,.08,fu.x)*smoothstep(.5,.44,abs(fu.y-.5));
  fo+=smoothstep(.62,.25,J)*.55*fade+smoothstep(.9,.0,abs(f.z))*(.1+.12*spd)*step(abs(p0.x),92.);
  float pa=mix(texture2D(pat,o1/7.).r,texture2D(pat,o2/7.).r,m)*.62+mix(texture2D(pat,o1/2.1+.3).r,texture2D(pat,o2/2.1+.7).r,m)*.38;pa=mix(.5,pa,clamp(420./D,.35,1.));
  float fm=smoothstep(1.-fo*.72,1.3-fo*.62,pa+.22)*min(1.,fo*2.);vec3 fc=ir*.82+sssOn*sun*vec3(.5,.62,.6)*pow(max(dot(-V,sunDir),0.),4.)*.12;
  c+=ir*vec3(.02,.11,.12)*smoothstep(.1,1.,fo)*.5;c=mix(c,fc,fm*.92);
- float hz=1.-exp(-pow(D/9000.,1.4));c=mix(c,skyMap(normalize(vec3(-V.x,.012,-V.z))).rgb,hz);gl_FragColor=vec4(c,1.);}`;
+ c=mix(c,skyMap(normalize(vec3(-V.x,.012,-V.z))).rgb,1.-exp(-pow(max(D-220.,0.)/2300.,1.1)*fogA));gl_FragColor=vec4(c,1.);}`;
 const SV=HEIGHT+`attribute vec4 sd;attribute vec4 og;uniform float t,U,slam;varying vec2 c;varying float al,vZ;varying vec3 wp;
 float h(float n){return fract(sin(n)*43758.5453);}
 void main(){float life=mix(.9,2.1,sd.y)*(og.w>.5?1.25:1.),k=t/life+sd.x*7.,cy=floor(k),a=fract(k)*life;float r1=h(sd.z*91.+cy*12.9),r2=h(sd.w*57.+cy*7.3),r3=h(sd.x*33.+cy*3.1);vec3 p;float s=spd,sz;
@@ -85,7 +85,10 @@ void main(){float life=mix(.9,2.1,sd.y)*(og.w>.5?1.25:1.),k=t/life+sd.x*7.,cy=fl
  else{p=vec3(og.x-U*a*.75,(.7+1.9*r1)*s*a-3.*a*a,og.y+(r2-.5)*2.4*a);al=step(r3,s*.8);sz=mix(.3,1.1,r2)*(.6+a*.8)*s;}
  vec3 vv=(viewMatrix*vec4(og.w<.5?normalize(vec2(.3,sign(og.y))).x*0.-U*.25:-U*.4,(og.w<.5?(1.6+5.2*r1*r1)*s*.8:1.5*s)-9.*a,og.w<.5?sign(og.y)*(1.2+3.6*r2)*s*.5:0.,0.)).xyz;vec3 q,n;float J;swell(p.xz,1.,q,n,J);float sy=q.y+wake(p.xz,flow(p.xz).z).x;p.y+=.35*sy;al*=smoothstep(-.25,.2,p.y-sy+.15)*(og.w<.5?.72:1.);float e=a/life;al*=smoothstep(0.,.07,e)*(1.-e)*(1.-e)*smoothstep(.12,.4,s);
  c=position.xy;vec2 dv=normalize(vv.xy+1e-4);vec2 o=(dv*position.x*(1.+min(length(vv.xy)*.22,1.6))+vec2(-dv.y,dv.x)*position.y)*sz;vec4 m=viewMatrix*vec4(p,1.);m.xy+=o;vZ=-m.z;wp=p;gl_Position=al<.004?vec4(2.,2.,2.,1.):projectionMatrix*m;}`;
-const SF=SUNSH+VIEWZ+`varying vec2 c;varying float al,vZ;varying vec3 wp;uniform sampler2D pat;uniform vec2 res;uniform vec3 sunCol,amb;uniform float sssOn;
+// percikan sekali pakai dari satwa: lahir di a0, lalu bergerak menurut waktu
+export const SV2=`attribute vec4 a0,a1,a2;uniform float t,seaX;varying vec2 c;varying float al,vZ;varying vec3 wp;
+void main(){float a=t-a0.w,e=a/max(a1.w,.01);if(a<0.||e>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}float k=(1.-exp(-a*a2.w))/a2.w;vec3 v=a1.xyz-vec3(0.,9.81*a2.z*a,0.),p=vec3(a0.x-seaX,a0.yz)+a1.xyz*k;p.y-=4.9*a2.z*a*a;float sz=a2.x*(1.+e*a2.y);al=smoothstep(0.,.05,e)*(1.-e)*(a2.y>3.?.42*(1.-e):a2.y>2.?.16*(1.-e):.62*(1.-e*.5));c=position.xy;vec2 d=(viewMatrix*vec4(v,0.)).xy,n=normalize(d+1e-4);float st=a2.y>2.?1.:1.+min(length(d)*.2,1.5);vec4 m=viewMatrix*vec4(p,1.);m.xy+=(n*position.x*st+vec2(-n.y,n.x)*position.y)*sz;vZ=-m.z;wp=p;gl_Position=projectionMatrix*m;}`;
+export const SF=SUNSH+VIEWZ+`varying vec2 c;varying float al,vZ;varying vec3 wp;uniform sampler2D pat;uniform vec2 res;uniform vec3 sunCol,amb;uniform float sssOn;
 void main(){float r=dot(c,c);if(r>1.)discard;float z=-vz(texture2D(depT,gl_FragCoord.xy/res).x);float so=clamp((z-vZ)/.6,0.,1.);if(so<=0.)discard;float n=texture2D(pat,c*.42+vec2(al*7.,wp.x*.02)).r;float a=al*so*(1.-r)*smoothstep(.42,.7,n*.75+(1.-r)*.42)*.9;
  vec4 s=shMat*vec4(wp,1.);float sh=shOn>0.?shRaw(vec3(s.xy,s.z-.002)):1.;vec3 V=normalize(cameraPosition-wp);float ph=.55+sssOn*2.2*pow(max(dot(-V,sunDir),0.),5.);
  vec3 col=(sunCol*sh*cloudSh(wp)*ph*.28+amb*1.05)*.85;gl_FragColor=vec4(col*a,a);}`;
@@ -95,11 +98,11 @@ export class Ocean{
     this.flowT=flowMap();this.kel=rt(1024,512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});new Pass(KELV).render(R,this.kel);
     this.rip=rt(512,512,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});this.rip.texture.anisotropy=8;new Pass(RIP).render(R,this.rip);
     const wv=WAVES.map(([l,a,A])=>{const b=a+2.75;return new T.Vector4(Math.cos(b),Math.sin(b),2*Math.PI/l,A)});
-    const s=this.s={flowT:U(this.flowT),kel:U(this.kel.texture),wv:U(wv),wph:U(new Float32Array(8)),spd:U(1),k0:U(.2),wAmp:U(1),bob:U(new T.Vector4()),t:U(0),U:U(7),drift:U(0),slam:U(0),pat:U(pat),
+    const s=this.s={flowT:U(this.flowT),kel:U(this.kel.texture),wv:U(wv),wph:U(new Float32Array(8)),spd:U(1),k0:U(.2),wAmp:U(1),bob:U(new T.Vector4()),spl:U([...Array(8)].map(()=>new T.Vector4())),t:U(0),U:U(7),drift:U(0),slam:U(0),pat:U(pat),
       sunDir:U(sky.sunDir),sunCol:U(sky.sunCol),amb:U(sky.amb),shMap:U(one),shMat:U(new T.Matrix4()),shOn:U(0),clT:U(sky.shT.texture),clExt:U(9000),depT:U(null),nf:U(new T.Vector2()),res:U(new T.Vector2()),sssOn:U(1),...sky.shared};
     this.foam=[0,1].map(()=>rt(q.foam,q.foam/3|0));this.foamP=new Pass(FOAM,{...s,prev:U(null),dt:U(0)});for(const f of this.foam){R.setRenderTarget(f);R.clear()}
-    this.w={...s,colT:U(null),refT:U(null),refM:U(new T.Matrix4()),iv:U(new T.Matrix4()),rip:U(this.rip.texture),foamT:U(null),refOn:U(1)};
-    const nx=q.grid,ny=q.grid*.62|0,p=[],ix=[];for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)p.push((i/nx*2-1)*1.14,(j/ny*2-1)*1.14,0);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;ix.push(a,a+1,b,b,a+1,b+1)}
+    this.w={...s,colT:U(null),refT:U(null),refM:U(new T.Matrix4()),iv:U(new T.Matrix4()),rip:U(this.rip.texture),foamT:U(null),refOn:U(1),fogA:U(1)};
+    const nx=q.grid,ny=q.grid*.62|0,p=[],ix=[];for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)p.push((i/nx*2-1)*1.14,j/ny*2.9-1.76,0);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;ix.push(a,a+1,b,b,a+1,b+1)}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);
     this.mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:this.w,vertexShader:fix(WV),fragmentShader:fix(WF),depthTest:false,depthWrite:false,side:T.DoubleSide}));this.mesh.frustumCulled=false;
     // sistem partikel percikan: posisi dihitung di GPU dari benih dan waktu
@@ -114,7 +117,7 @@ export class Ocean{
     const f=d=>{const P=this.foamP.u;P.prev.value=this.foam[this.i].texture;P.dt.value=d;this.i^=1;this.foamP.render(this.R,this.foam[this.i])};
     if(this.warm>0&&u>0){for(let k=0;k<4&&this.warm>0;k++,this.warm--)f(.45)}else if(dt>0)f(dt);this.w.foamT.value=this.foam[this.i].texture}
   reflect(scene,cam){const v=this.vcam,q=new T.Vector4(),c=new T.Vector4(),n=new T.Vector3(0,-1,0).applyQuaternion(cam.quaternion);// kamera cermin terhadap permukaan air
-    const f=new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion),u=new T.Vector3(0,1,0).applyQuaternion(cam.quaternion);v.position.set(cam.position.x,-cam.position.y,cam.position.z);v.up.set(u.x,-u.y,u.z);v.lookAt(v.position.x+f.x,v.position.y-f.y,v.position.z+f.z);v.updateMatrixWorld();v.projectionMatrix.copy(cam.projectionMatrix);
+    const f=new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion),u=new T.Vector3(0,1,0).applyQuaternion(cam.quaternion);v.position.set(cam.position.x,-cam.position.y,cam.position.z);v.up.set(u.x,-u.y,u.z);v.lookAt(v.position.x+f.x,v.position.y-f.y,v.position.z+f.z);v.updateMatrixWorld();v.projectionMatrix.copy(cam.projectionMatrix);{const e=v.projectionMatrix.elements;for(const i of[0,5,9])e[i]*=.84;e[8]*=-.84}
     this.w.refM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
     const pl=new T.Plane(new T.Vector3(0,1,0),.12).applyMatrix4(v.matrixWorldInverse),m=v.projectionMatrix.elements;c.set(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant);q.x=(Math.sign(c.x)+m[8])/m[0];q.y=(Math.sign(c.y)+m[9])/m[5];q.z=-1;q.w=(1+m[10])/m[14];c.multiplyScalar(2/c.dot(q));m[2]=c.x;m[6]=c.y;m[10]=c.z+1;m[14]=c.w;v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
     this.R.setRenderTarget(this.refRT);this.R.setClearColor(0,0);this.R.clear();this.R.render(scene,v)}

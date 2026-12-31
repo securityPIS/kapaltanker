@@ -25,5 +25,6 @@ Lalu buka `http://localhost:8000`.
 - `js/sky.js`: langit HDR dan awan volumetrik
 - `js/water.js`: laut, flow map, buih, refleksi, percikan
 - `js/post.js`: ambient occlusion, cahaya volumetrik, tone mapping
+- `js/fauna.js`: lumba-lumba, paus biru, ikan terbang, dan burung laut
 
 Three.js, three-mesh-bvh, dan three-gpu-pathtracer dimuat dari jsDelivr, jadi perlu koneksi internet.

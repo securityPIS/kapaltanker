@@ -8,11 +8,12 @@ import {dress,boxUV,foamTex,sssOn} from './materials.js';
 import {Sky,skyDome} from './sky.js';
 import {Ocean} from './water.js';
 import {Post} from './post.js';
+import {Fauna} from './fauna.js';
 const $=i=>document.getElementById(i),SIZE=3520334,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TIERS={ // tingkat kualitas: ukuran peta langit, bayangan, refleksi, partikel, dan langkah raymarch
  hemat:{px:.8,sky:2048,skyLow:768,skySteps:36,skyParts:48,shadow:2048,msaa:0,refl:.35,foam:1024,grid:150,spray:1800,warm:60,vol:12},
  tinggi:{px:1.5,sky:4096,skyLow:1024,skySteps:60,skyParts:72,shadow:4096,msaa:4,refl:.5,foam:1536,grid:250,spray:9000,warm:120,vol:28}};
-const S={hour:8.4,kn:14,wave:1,cloud:.5,mode:'real',water:true,run:!calm,rot:false,dims:false,q:'auto',fx:{shadow:1,ao:1,sss:1,refl:1,spray:1,vol:1}};
+const S={hour:8.4,kn:14,wave:1,cloud:.5,mode:'real',water:true,run:!calm,rot:false,dims:false,q:'auto',fx:{shadow:1,ao:1,sss:1,refl:1,spray:1,vol:1,fog:1,fauna:1}};
 // bayangan lembut PCSS: makin jauh dari benda penghalang, makin lebar tepinya
 const HALFW=100,RANGE=420;
 T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(',`
@@ -46,9 +47,9 @@ dim([182,30,-16.1],[182,30,16.1],'Lebar 32,20 m',[[[182,28,-16.1],[182,32,-16.1]
 const NAMES={Hull_Main_DarkNavy:'Lambung atas',Hull_Lower_OxideRed:'Lambung bawah',Bulbous_Bow:'Haluan bulbous',Hull_Markings:'Marka lambung',Propeller_Rudder:'Baling-baling dan kemudi',Deck_Main:'Geladak utama',Deck_Frames:'Gading geladak',Cargo_Piping_System:'Pipa kargo',Manifold_Station:'Manifold',Deck_Catwalk:'Catwalk',Cargo_Crane:'Crane kargo',Deck_Houses:'Rumah geladak',Tank_Fittings:'Lubang dan ventilasi tangki',Superstructure_Aft:'Akomodasi',Navigation_Bridge:'Anjungan',Radar_Mast:'Tiang radar',Funnel_Pertamina:'Cerobong',Lifeboat_Davits:'Sekoci dan davit',Mooring_Equipment:'Peralatan tambat',Anchors:'Jangkar',Foremast:'Tiang depan',Railings:'Railing',Safety_Equipment:'Alat keselamatan',Fire_Monitors:'Monitor pemadam',Accommodation_Ladder:'Tangga akomodasi'};
 const COMP={Engine_Room:'Ruang mesin',Pump_Room:'Ruang pompa',Cargo_Tank_6:'Tangki 6',Cargo_Tank_5:'Tangki 5',Cargo_Tank_4:'Tangki 4',Cargo_Tank_3:'Tangki 3',Cargo_Tank_2:'Tangki 2',Cargo_Tank_1:'Tangki 1',Forepeak:'Haluan'};
 const UNDER=new Set(['Propeller_Rudder','Hull_Lower_OxideRed','Bulbous_Bow']);
-const wire=new T.MeshBasicMaterial({color:0x35d6e6,wireframe:true,transparent:true,opacity:.34}),ghost=new T.MeshStandardMaterial({color:0x8fa6b5,transparent:true,opacity:.13,depthWrite:false,roughness:.6});
+const wire=new T.MeshBasicMaterial({color:0x35d6e6,wireframe:true,transparent:true,opacity:.34,toneMapped:false}),ghost=new T.MeshStandardMaterial({color:0x8fa6b5,transparent:true,opacity:.13,depthWrite:false,roughness:.6});
 const lit=()=>S.mode==='real'||S.mode==='pt',wet=()=>S.water&&lit();
-function setMode(m){if(!model)return;if(pt&&m!=='pt')leavePT();S.mode=m;document.body.classList.toggle('wire',m==='wire');document.body.classList.toggle('sky',lit());if(m==='tank')dimMat.color.set(0x0e162b);else dimMat.color.setScalar(m==='wire'?1:5);if(lit()&&S.dims&&S.water)setWater(false);
+function setMode(m){if(!model||(m==='pt'&&pt))return;if(pt&&m!=='pt')leavePT();S.mode=m;document.body.classList.toggle('wire',m==='wire');document.body.classList.toggle('sky',lit());if(m==='tank')dimMat.color.set(0x0e162b);else dimMat.color.setScalar(m==='wire'?1:5);if(lit()&&S.dims&&S.water)setWater(false);
   model.traverse(o=>{if(!o.isMesh)return;const inn=o.userData.inner;o.visible=m==='tank'||!inn;o.material=inn?orig.get(o):m==='wire'?wire:m==='tank'?ghost:orig.get(o);o.castShadow=!inn});
   sunDirty=true;press();if(m==='pt')enterPT()}
 function setWater(on){S.water=on;ctl.maxPolarAngle=Math.PI;if(sky){sky.eq.u.sea.value=on?1:0;sky.env();scene.environment=sky.env3}if(pt)restartPT();press()}
@@ -71,27 +72,27 @@ const SL=[['hour','Waktu',6,18,.05,clock],['kn','Laju kapal',0,16,.5,v=>v.toLoca
 for(const[k,t,a,b,st,f]of SL){const l=document.createElement('label'),s=document.createElement('span'),o=document.createElement('output'),i=document.createElement('input');s.textContent=t;Object.assign(i,{type:'range',min:a,max:b,step:st,id:'s-'+k});i.value=S[k];o.textContent=f(S[k]);
   i.oninput=()=>{S[k]=+i.value;o.textContent=f(S[k]);if(k==='hour'||k==='cloud'){if(k==='hour'&&sky?.hdr){sky.hdr=null;$('hn').textContent='Pilih .hdr'}sunDirty=true;if(pt){clearTimeout(ptT);ptT=setTimeout(restartPT,400)}}else if(pt){clearTimeout(ptT);ptT=setTimeout(restartPT,400)}};l.append(s,o,i);$('sliders').append(l)}
 let ptT=0;
-const FX={shadow:'Bayangan lembut',ao:'Ambient occlusion',sss:'Subsurface scattering',refl:'Refleksi planar',spray:'Percikan air',vol:'Cahaya volumetrik'};
+const FX={shadow:'Bayangan lembut',ao:'Ambient occlusion',sss:'Subsurface scattering',refl:'Refleksi planar',spray:'Percikan air',vol:'Cahaya volumetrik',fog:'Kabut tipis jarak jauh',fauna:'Satwa laut'};
 for(const k in FX){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.id='fx-'+k;i.checked=true;i.onchange=()=>{S.fx[k]=i.checked?1:0;if(k==='shadow')sun.shadow.radius=S.fx.shadow};l.append(i,FX[k]);$('fxs').append(l)}
 $('qual').onchange=e=>{S.q=e.target.value;tierName=S.q==='auto'?(phone?'hemat':'tinggi'):S.q;scale=1;setTier()};
 $('hdr').onchange=async e=>{const f=e.target.files[0];if(!f||!sky)return;try{const t=new RGBELoader().parse(await f.arrayBuffer());const d=new T.DataTexture(t.data,t.width,t.height,T.RGBAFormat,t.type);d.flipY=true;d.minFilter=d.magFilter=T.LinearFilter;d.wrapS=T.RepeatWrapping;d.needsUpdate=true;sky.useHDR(d);sunDirty=true;if(pt)restartPT();$('hn').textContent=f.name}catch(x){$('hn').textContent='File .hdr tidak dapat dibaca'}e.target.value=''};
 if(innerWidth>1000){$('fxp').open=true}
 // ---------- path tracing ----------
-const dropEnv=p=>{p.env?.userData.bg.dispose();p.env?.dispose()};let libPT;const note=t=>{$('note').textContent=t;$('note').hidden=!t};
+const dropEnv=p=>{p.env?.userData.bg.dispose();p.env?.dispose()};let libPT,tracer;const note=t=>{$('note').textContent=t;$('note').hidden=!t};
 async function enterPT(){const my=pt={ready:false};note('Menyiapkan path tracing');await pause();try{libPT??=await import('three-gpu-pathtracer')}catch(e){note('Path tracing tidak dapat dimuat');setTimeout(()=>{note('');if(S.mode==='pt')setMode('real')},2500);return}
   if(pt!==my)return;await buildPT(my)}
 async function buildPT(my){note('Menyusun geometri untuk '+Math.round(300)+' ribu segitiga');await pause();await pause();if(pt!==my)return;
-  try{const s=my.scene=new T.Scene();dropEnv(my);my.env=sky.ptEnv();s.environment=my.env;s.background=my.env.userData.bg.texture;const p=my.tr??=new libPT.WebGLPathTracer(R);Object.assign(p,{renderToCanvas:false,rasterizeScene:false,dynamicLowRes:false,minSamples:1,fadeDuration:0,renderDelay:0,bounces:4,filterGlossyFactor:.6,multipleImportanceSampling:true});p.tiles.set(phone?4:3,phone?4:3);p.textureSize.set(phone?512:1024,phone?512:1024);p.renderScale=1;
+  try{const s=my.scene=new T.Scene();dropEnv(my);my.env=sky.ptEnv();s.environment=my.env;s.background=my.env.userData.bg.texture;const p=my.tr=tracer??=new libPT.WebGLPathTracer(R);p.pausePathTracing=false;Object.assign(p,{renderToCanvas:false,rasterizeScene:false,dynamicLowRes:false,minSamples:1,fadeDuration:0,renderDelay:0,bounces:4,filterGlossyFactor:.6,multipleImportanceSampling:true});p.tiles.set(phone?4:3,phone?4:3);p.textureSize.set(phone?512:1024,phone?512:1024);p.renderScale=1;
     s.add(ship);if(S.water){my.sea=sea.snapshot();s.add(my.sea)}cam.updateMatrixWorld();p.setScene(s,cam);scene.add(ship);my.cam=cam.matrixWorld.clone();my.ready=true;note('Mengompilasi shader path tracing')}
   catch(e){scene.add(ship);console.error(e);note('Perangkat ini tidak sanggup menjalankan path tracing');setTimeout(()=>{note('');if(S.mode==='pt')setMode('real')},2800)}}
 function restartPT(){if(!pt||!pt.tr)return;pt.ready=false;pt.sea?.geometry.dispose();pt.sea=null;buildPT(pt)}
-function leavePT(){pt?.tr?.dispose?.();pt&&dropEnv(pt);pt?.sea?.geometry.dispose();pt=null;note('')}
+function leavePT(){pt&&dropEnv(pt);pt?.sea?.geometry.dispose();pt=null;note('')}
 // ---------- ukuran dan kualitas ----------
 function size(){const w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,Q.px)*scale;PW=w>1000&&($('fxp').open||$('parts').open)?278:0;R.setPixelRatio(p);R.setSize(w,h,false);cam.aspect=w/h;if(PW)cam.setViewOffset(w,h,PW/2,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();W=w;H=h;const a=Math.max(2,w*p|0),b=Math.max(2,h*p|0);post?.size(a,b);sea?.size(a,b);if(pt?.tr&&pt.ready){pt.tr.setCamera(cam)}}
 function setTier(){Q=forced||TIERS[tierName];sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(Q.shadow,Q.shadow);
   if(sky){const s=sky,h=s.hdr;sky=new Sky(R,Q);if(h)sky.useHDR(h);[s.low,...s.hi,s.shT,s.eqT].forEach(t=>t.dispose());scene.remove(dome);sea=null;post=null}
-  else sky=new Sky(R,Q);sky.eq.u.sea.value=S.water?1:0;if(!sky.hdr)sky.setSun(S.hour);dome=skyDome(sky);scene.add(dome);sea=new Ocean(R,sky,pat,Q);post=new Post(R,sky,sea,Q);sunDirty=true;size();if(pt)restartPT()}
-let pat,sunT=0;
+  else sky=new Sky(R,Q);sky.eq.u.sea.value=S.water?1:0;if(!sky.hdr)sky.setSun(S.hour);dome=skyDome(sky);scene.add(dome);sea=new Ocean(R,sky,pat,Q);post=new Post(R,sky,sea,Q);fauna.bind(sea);sunDirty=true;size();if(pt)restartPT()}
+let pat,sunT=0;const fauna=new Fauna();scene.add(fauna.g);
 function relight(){sunDirty=false;if(!sky.hdr)sky.setSun(S.hour);sky.cover.value=S.cloud;const d=sky.sunDir,c=sky.sunCol,l=c.x*.3+c.y*.6+c.z*.1;sun.position.copy(d).multiplyScalar(10+RANGE/2);sun.color.setRGB(c.x,c.y,c.z).multiplyScalar(1/20);sun.intensity=20;sun.shadow.radius=S.fx.shadow;ex=1/(.8+.13*l);R.toneMappingExposure=ex*.62;sky.full();scene.environment=sky.env3;R.shadowMap.needsUpdate=true;
   if(scene.environment)for(const m of mats)m.needsUpdate=false}
 // ---------- pemuatan ----------
@@ -110,7 +111,7 @@ load().then(async g=>{model=g.scene;ship.add(model);scene.updateMatrixWorld(true
   bar(.93,'Menghitung langit dan aliran air');await pause();
   if(boot){Object.assign(S,boot,{mode:'real',fx:{...S.fx,...boot.fx}});for(const[k,,,,,f]of SL){$('s-'+k).value=S[k];$('s-'+k).previousElementSibling.textContent=f(S[k])}$('qual').value=S.q;tierName=S.q==='auto'?tierName:S.q;S.dims=false}
   hot?.snapshot?.(()=>({hour:S.hour,kn:S.kn,wave:S.wave,cloud:S.cloud,water:S.water,run:S.run,q:S.q,fx:S.fx}));
-  setTier();setMode('real');view('3D',1);tween&&tween(1e15);R.setAnimationLoop(frame);self.__v={S,view,setMode,setWater,focus,model,cam,ctl,get sky(){return sky},get sea(){return sea},get pt(){return pt},frame,R,relight:()=>{sunDirty=true}}
+  setTier();setMode('real');view('3D',1);tween&&tween(1e15);R.setAnimationLoop(frame);self.__v={S,view,setMode,setWater,focus,model,cam,ctl,get sky(){return sky},get sea(){return sea},get pt(){return pt},fauna,frame,R,relight:()=>{sunDirty=true}}
 }).catch(e=>{console.error(e);$('lt').textContent='Model tidak dapat dimuat ('+e.message+'). Muat ulang halaman untuk mencoba lagi.'});
 // ---------- gambar tiap frame ----------
 let last=0,acc=0,cnt=0,shown=0;const q=new T.Vector3();
@@ -120,16 +121,16 @@ function frame(n){const ms=n-last;last=n;const dt=Math.min(.05,Math.max(0,ms/100
   if(sunDirty&&n-sunT>90){sunT=n;relight()}if(tween)tween(n);ctl.autoRotate=S.rot;ctl.update(dt);if(wet()&&cam.position.y<2.2){cam.position.y=2.2;cam.lookAt(ctl.target)}cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
   if(S.run&&S.mode!=='pt'){const k=S.water?S.kn/14:1;parts.Propeller&&(parts.Propeller.rotation.x+=dt*4.2*k);parts.Radar_Scanner_1&&(parts.Radar_Scanner_1.rotation.y+=dt*2.4);parts.Radar_Scanner_2&&(parts.Radar_Scanner_2.rotation.y-=dt*1.7)}
   sssOn.value=S.fx.sss;const s=sea.s;s.sssOn.value=S.fx.sss;
-  if(S.mode==='pt'&&pt?.ready)tracePT();else if(lit())beauty(go_);else{dome.visible=false;R.setRenderTarget(null);R.setClearColor(0,0);R.clear();scene.environmentIntensity=1;R.render(scene,cam)}
+  if(S.mode==='pt'&&pt?.ready)tracePT();else if(lit())beauty(go_);else{dome.visible=fauna.g.visible=false;R.setRenderTarget(null);R.setClearColor(0,0);R.clear();scene.environmentIntensity=1;R.render(scene,cam)}
   if(shown===2){$('load')?.remove();self.__ready=1}
   for(const l of labels){const on=l.on();let v=on;if(on){q.copy(l.p).project(cam);v=q.z<1&&Math.abs(q.x)<1.05&&Math.abs(q.y)<1.05}l.e.style.display=v?'':'none';if(v)l.e.style.transform=`translate(${(q.x+1)/2*W}px,${(1-q.y)/2*H}px) translate(-50%,-50%)`}}
-function beauty(dt){const w=S.water,s=sea.s;sky.step(dt,w?sea.x:0);if(w)sea.step(dt,S.kn,S.wave);
+function beauty(dt){const w=S.water,s=sea.s;sky.step(dt,w?sea.x:0);fauna.on=!!S.fx.fauna&&S.mode!=='pt';fauna.update(dt,cam,S.kn,w,true);sea.w.fogA.value=S.fx.fog;if(w)sea.step(dt,S.kn,S.wave);
   if(sun.shadow.map){s.shMap.value=sun.shadow.map.texture;s.shMat.value=sun.shadow.matrix;post.vo.u.shMat.value=sun.shadow.matrix;s.shOn.value=1}
   s.nf.value.set(cam.near,cam.far);s.depT.value=post.dep.value;dome.visible=false;if(w&&S.fx.refl)sea.reflect(scene,cam);
   dome.visible=true;dome.material.uniforms.iv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(post.main);R.setClearColor(0,1);R.clear();R.render(scene,cam);dome.visible=false;post.camera(cam);post.occlusion(S.fx.ao);
   if(w){const u=sea.w;u.colT.value=post.main.texture;u.refT.value=sea.refRT.texture;u.refOn.value=S.fx.refl;u.iv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);sea.spray.visible=!!S.fx.spray&&S.kn>1;const a=R.autoClear;R.autoClear=false;R.setRenderTarget(post.comp);R.render(sea.scene,cam);R.autoClear=a}
   if(S.fx.vol)post.volume(w);post.finish(post.comp.texture,S.fx.vol,ex)}
-function tracePT(){const p=pt.tr;if(!pt.cam.equals(cam.matrixWorld)){pt.cam.copy(cam.matrixWorld);p.setCamera(cam)}p.renderSample();const k=Math.floor(p.samples);if(k>=1){if(pt.k!==k){pt.k=k;note(k<600?`${k} sampel per piksel`:'Selesai, 600 sampel per piksel');p.pausePathTracing=k>=600}post.finish(p.target.texture,0,ex)}else if(!pt.first){beauty(0)}if(k>=1)pt.first=1}
+function tracePT(){const p=pt.tr;if(!pt.cam.equals(cam.matrixWorld)){pt.cam.copy(cam.matrixWorld);p.setCamera(cam)}p.renderSample();const k=Math.floor(p.samples);if(k>=1){if(pt.k!==k){pt.k=k;note(k<600?`${k} sampel per piksel`:'Selesai, 600 sampel per piksel');p.pausePathTracing=k>=600}post.finish(S.water&&S.fx.fog?post.farSea(p.target.texture,cam):p.target.texture,0,ex)}else beauty(0)}
 addEventListener('resize',size);for(const i of['fxp','parts'])$(i).addEventListener('toggle',()=>{if($(i).open)$(i==='fxp'?'parts':'fxp').open=false;size()});
 press();
