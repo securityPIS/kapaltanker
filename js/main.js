@@ -12,12 +12,23 @@ import {Fauna} from './fauna.js';
 import {Jetty} from './jetty.js';
 const $=i=>document.getElementById(i),SIZE=3520334,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TIERS={ // tingkat kualitas: ukuran peta langit, bayangan, refleksi, partikel, dan langkah raymarch
- hemat:{px:.8,sky:2048,skyLow:768,skySteps:36,skyParts:48,shadow:2048,msaa:0,refl:.35,foam:1024,grid:150,spray:1800,warm:60,vol:12},
- tinggi:{px:1.5,sky:4096,skyLow:1024,skySteps:60,skyParts:72,shadow:4096,msaa:4,refl:.5,foam:1536,grid:250,spray:9000,warm:120,vol:28}};
-const S={hour:8.4,kn:14,wave:1,cloud:.5,mode:'real',water:true,run:!calm,rot:false,dims:false,q:'auto',fx:{shadow:1,ao:1,sss:1,refl:1,spray:1,vol:1,fog:1,fauna:1}};
+ hemat:{px:.8,sky:2048,skyLow:768,skySteps:36,skyParts:48,shadow:2048,msaa:0,refl:.35,foam:1024,grid:150,spray:1800,warm:60,vol:12,flora:.5,grass:.3},
+ tinggi:{px:1.5,sky:4096,skyLow:1024,skySteps:60,skyParts:72,shadow:4096,msaa:4,refl:.5,foam:1536,grid:250,spray:9000,warm:120,vol:28,flora:1,grass:1}};
+const S={hour:8.4,kn:14,wave:1,cloud:.5,mode:'real',water:true,run:!calm,rot:false,dims:false,q:'auto',grade:'film',fx:{shadow:1,ao:1,sss:1,refl:1,spray:1,vol:1,fog:1,fauna:1}};
 const jetty=new Jetty();
 // bayangan lembut PCSS: makin jauh dari benda penghalang, makin lebar tepinya
 const HALFW=100,RANGE=420;
+// dua kaskade bayangan: peta rapat di sekitar kapal, peta lebar untuk pulau jetty
+{const k='lights_fragment_begin',c=T.ShaderChunk[k],a=c.indexOf('#pragma unroll_loop_start',c.indexOf('DirectionalLightShadow directionalLightShadow;')),e='#pragma unroll_loop_end',b=c.indexOf(e,a)+e.length;
+T.ShaderChunk[k]=c.slice(0,a)+`#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+	directionalLight=directionalLights[0];getDirectionalLightInfo(directionalLight,directLight);
+	if(directLight.visible&&receiveShadow){vec2 e=abs(vDirectionalShadowCoord[0].xy-.5);float k=smoothstep(.44,.49,max(e.x,e.y)),sh=1.;
+	 if(k<1.)sh=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,1.,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+	 if(k>0.)sh=mix(sh,getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,1.,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]),k);
+	 directLight.color*=sh;}
+	RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+	#else
+`+c.slice(a,b)+'\n#endif'+c.slice(b)}
 T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(',`
 float pcss(sampler2D m,vec2 sz,float soft,vec3 c){float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853,sr=.006*soft,av=0.,nb=0.;const float SL=${(HALFW*2/RANGE*.55).toFixed(4)};
  for(int i=0;i<12;i++){float r=sqrt((float(i)+.5)/12.),a=float(i)*2.39996+g;vec2 o=vec2(cos(a),sin(a))*r*sr;float z=unpackRGBAToDepth(texture2D(m,c.xy+o));if(z<c.z-length(o)*SL){av+=z;nb++;}}
@@ -29,12 +40,19 @@ const R=new T.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true,powerPrefer
 if(self.__noui)document.head.insertAdjacentHTML('beforeend','<style>header,aside,#bar{display:none!important}</style>');const phone=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820;
 const hot=self.claude?.hot;let boot=hot?.data;
 const forced=self.__tier;let tierName=S.q==='auto'?(phone?'hemat':'tinggi'):S.q,Q=forced||TIERS[tierName],scale=1;
-R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.shadowMap.autoUpdate=false;R.info.autoReset=false;R.setClearColor(0,0);
+R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.info.autoReset=false;R.setClearColor(0,0);
 const AN=Math.min(8,R.capabilities.getMaxAnisotropy()),scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,1,40000),ctl=new OrbitControls(cam,R.domElement);
 ctl.enableDamping=!calm;ctl.minDistance=10;ctl.maxDistance=900;ctl.autoRotateSpeed=.5;
 const sun=new T.DirectionalLight(0xffffff,1);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-HALFW,right:HALFW,top:HALFW,bottom:-HALFW,near:10,far:10+RANGE});sun.shadow.normalBias=.05;sun.shadow.bias=-.0002;scene.add(sun,sun.target);scene.add(jetty.g);
+sun.shadow.autoUpdate=false;
+const IK=3.2,IC=new T.Vector3(-150,0,-225),isle=new T.DirectionalLight(0xffffff,1);isle.castShadow=true;isle.shadow.autoUpdate=false;Object.assign(isle.shadow.camera,{left:-HALFW*IK,right:HALFW*IK,top:HALFW*IK,bottom:-HALFW*IK,near:10,far:10+RANGE*IK});isle.shadow.normalBias=.16;isle.shadow.bias=-.0003;scene.add(isle,isle.target);
+let isleDirty=1,isleT=0;const tiny=new T.WebGLRenderTarget(4,4);
+// peta bayangan pulau menempel pada jetty, jadi cukup digambar ulang saat matahari atau peralatan berubah
+function isleShadow(n){isle.target.position.copy(IC).add(jetty.g.position);isle.position.copy(sky.sunDir).multiplyScalar(10+RANGE*IK/2).add(isle.target.position);isle.updateMatrixWorld();isle.target.updateMatrixWorld();
+  if(isleDirty&&n-isleT>260||!isle.shadow.map){isleT=n;isleDirty=0;const f=fauna.g.visible,d=dome.visible,k=sun.shadow.needsUpdate,v=jetty.g.visible;ship.visible=fauna.g.visible=dome.visible=false;sun.shadow.needsUpdate=!sun.shadow.map;isle.shadow.needsUpdate=true;R.setRenderTarget(tiny);R.render(scene,cam);ship.visible=true;fauna.g.visible=f;dome.visible=d;sun.shadow.needsUpdate=k||!sun.shadow.map}
+  else isle.shadow.updateMatrices(isle)}
 // saat jetty dekat, bidang bayangan dilebarkan (rasio tetap sama, jadi kelembutannya konsisten)
-let wide=1;function shadowArea(k){if(k===wide)return;wide=k;const c=sun.shadow.camera;c.left=c.bottom=-HALFW*k;c.right=c.top=HALFW*k;c.far=10+RANGE*k;c.updateProjectionMatrix();sun.position.copy(sky.sunDir).multiplyScalar(10+RANGE*k/2);R.shadowMap.needsUpdate=true}
+let wide=1;function shadowArea(k){if(k===wide)return;wide=k;const c=sun.shadow.camera;c.left=c.bottom=-HALFW*k;c.right=c.top=HALFW*k;c.far=10+RANGE*k;c.updateProjectionMatrix();sun.position.copy(sky.sunDir).multiplyScalar(10+RANGE*k/2);sun.shadow.needsUpdate=true}
 const ship=new T.Group();ship.position.set(-CX,-DRAFT,0);scene.add(ship);
 const V=(x,y,z)=>new T.Vector3(x-CX,y-DRAFT,z);// x dari AP ke haluan, y dari lunas, z ke starboard
 let sky,sea,post,dome,model,parts={},orig=new Map(),mats=[],tween=null,W=1,H=1,PW=0,ex=.2,sunDirty=true,pt=null;
@@ -78,8 +96,9 @@ for(const[k,t,a,b,st,f]of SL){const l=document.createElement('label'),s=document
   i.oninput=()=>{S[k]=+i.value;o.textContent=f(S[k]);if(k==='hour'||k==='cloud'){if(k==='hour'&&sky?.hdr){sky.hdr=null;$('hn').textContent='Pilih .hdr'}sunDirty=true;if(pt){clearTimeout(ptT);ptT=setTimeout(restartPT,400)}}else if(pt){clearTimeout(ptT);ptT=setTimeout(restartPT,400)}};l.append(s,o,i);$('sliders').append(l)}
 let ptT=0;
 const FX={shadow:'Bayangan lembut',ao:'Ambient occlusion',sss:'Subsurface scattering',refl:'Refleksi planar',spray:'Percikan air',vol:'Cahaya volumetrik',fog:'Kabut tipis jarak jauh',fauna:'Satwa laut'};
-for(const k in FX){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.id='fx-'+k;i.checked=true;i.onchange=()=>{S.fx[k]=i.checked?1:0;if(k==='shadow')sun.shadow.radius=S.fx.shadow};l.append(i,FX[k]);$('fxs').append(l)}
+for(const k in FX){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.id='fx-'+k;i.checked=true;i.onchange=()=>{S.fx[k]=i.checked?1:0;if(k==='shadow')sun.shadow.radius=isle.shadow.radius=S.fx.shadow};l.append(i,FX[k]);$('fxs').append(l)}
 $('qual').onchange=e=>{S.q=e.target.value;tierName=S.q==='auto'?(phone?'hemat':'tinggi'):S.q;scale=1;setTier()};
+$('grade').onchange=e=>{S.grade=e.target.value};
 $('hdr').onchange=async e=>{const f=e.target.files[0];if(!f||!sky)return;try{const t=new RGBELoader().parse(await f.arrayBuffer());const d=new T.DataTexture(t.data,t.width,t.height,T.RGBAFormat,t.type);d.flipY=true;d.minFilter=d.magFilter=T.LinearFilter;d.wrapS=T.RepeatWrapping;d.needsUpdate=true;sky.useHDR(d);sunDirty=true;if(pt)restartPT();$('hn').textContent=f.name}catch(x){$('hn').textContent='File .hdr tidak dapat dibaca'}e.target.value=''};
 if(innerWidth>1000){$('fxp').open=true}
 // ---------- sandar ke jetty ----------
@@ -90,8 +109,8 @@ ctl.addEventListener('start',()=>{auto=0;tween=null});
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement;if(a&&a!==document.body&&a.matches('button,input,select,summary,a')&&a.matches(':focus-visible')&&!a.dataset.m)return;e.preventDefault();a?.blur?.();if(model)dock()});
 // klik tetikus tidak menahan fokus, supaya Spasi tetap untuk sandar
 addEventListener('pointerup',()=>setTimeout(()=>{const a=document.activeElement;if(a&&a.matches('button,summary,input[type=checkbox],input[type=range]'))a.blur()}));
-function docking(dt){const st=jetty.state;jetty.update(dt);if(jetty.state!==st)press();const n=jetty.gap,a=jetty.active;
-  if(a)shadowArea(n<420?1.95:1);else shadowArea(1);if(a&&n<420&&(jetty.moving||jetty.anim)&&dt>0&&(Q.shadow>2048||shown%2))R.shadowMap.needsUpdate=true;
+function docking(dt){const st=jetty.state,an=jetty.anim;jetty.update(dt,cam);if(jetty.state!==st){press();isleDirty=1}if(an&&!jetty.anim)isleDirty=1;const n=jetty.gap,a=jetty.active;
+  if(a)shadowArea(n<420?1.95:1);else shadowArea(1);if(a&&n<420&&(jetty.moving||jetty.anim)&&dt>0&&(Q.shadow>2048||shown%2))sun.shadow.needsUpdate=true;
   if(auto===1&&st==='mendekat'&&jetty.d<230){auto=2;go(new T.Vector3(176,62,176),new T.Vector3(-8,6,-34),20000)}
   if(auto===2&&jetty.state==='sandar'){auto=3;go(new T.Vector3(33,25,4),new T.Vector3(-5,11.5,-21),9000)}
   if(auto===3&&jetty.state==='sandar'&&jetty.k>=1){auto=0;go(new T.Vector3(150,74,196),new T.Vector3(-22,4,-46),9000)}
@@ -109,11 +128,11 @@ function restartPT(){if(!pt||!pt.tr)return;pt.ready=false;pt.sea?.geometry.dispo
 function leavePT(){pt&&dropEnv(pt);pt?.sea?.geometry.dispose();pt=null;note('')}
 // ---------- ukuran dan kualitas ----------
 function size(){const w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,Q.px)*scale;PW=w>1000&&($('fxp').open||$('parts').open)?278:0;R.setPixelRatio(p);R.setSize(w,h,false);cam.aspect=w/h;if(PW)cam.setViewOffset(w,h,PW/2,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();W=w;H=h;const a=Math.max(2,w*p|0),b=Math.max(2,h*p|0);post?.size(a,b);sea?.size(a,b);if(pt?.tr&&pt.ready){pt.tr.setCamera(cam)}}
-function setTier(){Q=forced||TIERS[tierName];sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(Q.shadow,Q.shadow);
+function setTier(){Q=forced||TIERS[tierName];sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(Q.shadow,Q.shadow);isle.shadow.map?.dispose();isle.shadow.map=null;isle.shadow.mapSize.set(Q.shadow,Q.shadow);isleDirty=1;jetty.flora.tier(Q);
   if(sky){const s=sky,h=s.hdr;sky=new Sky(R,Q);if(h)sky.useHDR(h);[s.low,...s.hi,s.shT,s.eqT].forEach(t=>t.dispose());scene.remove(dome);sea=null;post=null}
   else sky=new Sky(R,Q);sky.eq.u.sea.value=S.water?1:0;if(!sky.hdr)sky.setSun(S.hour);dome=skyDome(sky);scene.add(dome);sea=new Ocean(R,sky,pat,Q);post=new Post(R,sky,sea,Q);fauna.bind(sea);sunDirty=true;size();if(pt)restartPT()}
 let pat,sunT=0;const fauna=new Fauna();scene.add(fauna.g);
-function relight(){sunDirty=false;if(!sky.hdr)sky.setSun(S.hour);sky.cover.value=S.cloud;const d=sky.sunDir,c=sky.sunCol,l=c.x*.3+c.y*.6+c.z*.1;sun.position.copy(d).multiplyScalar(10+RANGE*wide/2);sun.color.setRGB(c.x,c.y,c.z).multiplyScalar(1/20);sun.intensity=20;sun.shadow.radius=S.fx.shadow;ex=1/(.8+.13*l);R.toneMappingExposure=ex*.62;sky.full();scene.environment=sky.env3;R.shadowMap.needsUpdate=true;
+function relight(){sunDirty=false;if(!sky.hdr)sky.setSun(S.hour);sky.cover.value=S.cloud;const d=sky.sunDir,c=sky.sunCol,l=c.x*.3+c.y*.6+c.z*.1;sun.position.copy(d).multiplyScalar(10+RANGE*wide/2);sun.color.setRGB(c.x,c.y,c.z).multiplyScalar(1/20);sun.intensity=20;sun.shadow.radius=isle.shadow.radius=S.fx.shadow;isleDirty=1;ex=1/(.8+.13*l);R.toneMappingExposure=ex*.62;sky.full();scene.environment=sky.env3;sun.shadow.needsUpdate=true;
   if(scene.environment)for(const m of mats)m.needsUpdate=false}
 // ---------- pemuatan ----------
 const bar=(p,t)=>{$('lb').style.width=p*100+'%';if(t)$('lt').textContent=t};
@@ -126,13 +145,13 @@ load().then(async g=>{model=g.scene;ship.add(model);scene.updateMatrixWorld(true
   for(const o of ms){boxUV(o,inv,!!o.geometry.attributes.uv);orig.set(o,o.material);o.receiveShadow=true;if(!o.userData.inner)tri+=o.geometry.index.count/3}
   await pause();await dress(ms,AN,p=>bar(.6+p*.3,'Membuat tekstur prosedural'));mats=[...new Set(ms.map(m=>m.material))];pat=foamTex(AN);
   for(const k in NAMES){const o=model.getObjectByName(k);if(!o)continue;const d=document.createElement('div'),l=document.createElement('label'),i=document.createElement('input'),b=document.createElement('button');d.className='row';i.type='checkbox';i.checked=true;i.id='p-'+k;i.setAttribute('aria-label','Tampilkan '+NAMES[k]);
-    i.onchange=()=>{o.visible=i.checked;R.shadowMap.needsUpdate=true;if(pt)restartPT()};b.textContent=NAMES[k];b.title='Dekatkan kamera';b.onclick=()=>{o.visible=i.checked=true;R.shadowMap.needsUpdate=true;focus(o)};l.append(i);d.append(l,b);$('parts').append(d)}
+    i.onchange=()=>{o.visible=i.checked;sun.shadow.needsUpdate=true;if(pt)restartPT()};b.textContent=NAMES[k];b.title='Dekatkan kamera';b.onclick=()=>{o.visible=i.checked=true;sun.shadow.needsUpdate=true;focus(o)};l.append(i);d.append(l,b);$('parts').append(d)}
   for(const k in COMP){const o=model.getObjectByName(k);if(o){const b=new T.Box3().setFromObject(o),c=b.getCenter(new T.Vector3());c.z=b.max.z;if(k==='Pump_Room')c.y=b.max.y+2;if(k==='Engine_Room')c.x-=3;label(COMP[k],c,()=>S.mode==='tank')}}
   $('stat').textContent+=`. ${Math.round(tri).toLocaleString('id-ID')} segitiga.`;for(const n of['Propeller','Radar_Scanner_1','Radar_Scanner_2'])parts[n]=model.getObjectByName(n);
   bar(.93,'Menghitung langit dan aliran air');await pause();
-  if(boot){Object.assign(S,boot,{mode:'real',fx:{...S.fx,...boot.fx}});for(const[k,,,,,f]of SL){$('s-'+k).value=S[k];$('s-'+k).previousElementSibling.textContent=f(S[k])}$('qual').value=S.q;tierName=S.q==='auto'?tierName:S.q;S.dims=false}
-  hot?.snapshot?.(()=>({hour:S.hour,kn:S.kn,wave:S.wave,cloud:S.cloud,water:S.water,run:S.run,q:S.q,fx:S.fx}));
-  setTimeout(()=>jetty.load('jetty.json',unpack,AN,mats.find(m=>m.name==='Mooring_Rope')).catch(e=>console.error('jetty',e)),phone?2500:1200);
+  if(boot){Object.assign(S,boot,{mode:'real',fx:{...S.fx,...boot.fx}});for(const[k,,,,,f]of SL){$('s-'+k).value=S[k];$('s-'+k).previousElementSibling.textContent=f(S[k])}$('qual').value=S.q;$('grade').value=S.grade;tierName=S.q==='auto'?tierName:S.q;S.dims=false}
+  hot?.snapshot?.(()=>({hour:S.hour,kn:S.kn,wave:S.wave,cloud:S.cloud,water:S.water,run:S.run,q:S.q,grade:S.grade,fx:S.fx}));
+  setTimeout(()=>jetty.load('jetty.json',unpack,AN,mats.find(m=>m.name==='Mooring_Rope'),pat,Q).then(()=>{isleDirty=1;const v=jetty.g.visible;jetty.g.visible=true;R.setRenderTarget(post.main);R.compile(scene,cam);R.setRenderTarget(null);jetty.g.visible=v}).catch(e=>console.error('jetty',e)),phone?2500:1200);
   setTier();setMode('real');view('3D',1);tween&&tween(1e15);R.setAnimationLoop(frame);self.__v={S,view,setMode,setWater,focus,model,cam,ctl,get sky(){return sky},get sea(){return sea},get pt(){return pt},fauna,jetty,dock,frame,R,relight:()=>{sunDirty=true}}
 }).catch(e=>{console.error(e);$('lt').textContent='Model tidak dapat dimuat ('+e.message+'). Muat ulang halaman untuk mencoba lagi.'});
 // ---------- gambar tiap frame ----------
@@ -146,9 +165,9 @@ function frame(n){const ms=n-last;last=n;const dt=Math.min(.05,Math.max(0,ms/100
   if(S.mode==='pt'&&pt?.ready)tracePT();else if(lit())beauty(go_);else{dome.visible=fauna.g.visible=jetty.g.visible=false;R.setRenderTarget(null);R.setClearColor(0,0);R.clear();scene.environmentIntensity=1;R.render(scene,cam)}
   if(shown===2){$('load')?.remove();self.__ready=1}
   for(const l of labels){const on=l.on();let v=on;if(on){q.copy(l.p).project(cam);v=q.z<1&&Math.abs(q.x)<1.05&&Math.abs(q.y)<1.05}l.e.style.display=v?'':'none';if(v)l.e.style.transform=`translate(${(q.x+1)/2*W}px,${(1-q.y)/2*H}px) translate(-50%,-50%)`}}
-function beauty(dt){const w=S.water,s=sea.s;docking(dt);const kn=jetty.active?Math.min(S.kn,jetty.v/.5144):S.kn,amp=S.wave*(jetty.active?1-.55*Math.max(0,Math.min(1,(600-jetty.gap)/520)):1),J=jetty.g;if(S.mode==='pt')J.visible=false;fauna.berth=jetty.active&&jetty.gap<900;sea.w.hz.value=post.co.u.hz.value=post.vo.u.hz.value=jetty.haze;post.co.u.fogA.value=w?S.fx.fog:0;sky.step(dt,w?sea.x:0);fauna.on=!!S.fx.fauna&&S.mode!=='pt';fauna.update(dt,cam,kn,w,true);sea.w.fogA.value=S.fx.fog;if(w)sea.step(dt,kn,amp);
-  if(sun.shadow.map){s.shMap.value=sun.shadow.map.texture;s.shMat.value=sun.shadow.matrix;post.vo.u.shMat.value=sun.shadow.matrix;s.shOn.value=1}
-  s.nf.value.set(cam.near,cam.far);s.depT.value=post.dep.value;dome.visible=false;if(w&&S.fx.refl){jetty.jR.value=jetty.jA.value=1-jetty.haze;const v=J.visible;if(jetty.haze>.98)J.visible=false;sea.reflect(scene,cam);J.visible=v}jetty.jR.value=1;jetty.jA.value=0;
+function beauty(dt){const w=S.water,s=sea.s;docking(dt);isleShadow(performance.now());post.grade(S.grade,S.run?performance.now()/1e3%60:0);const kn=jetty.active?Math.min(S.kn,jetty.v/.5144):S.kn,amp=S.wave*(jetty.active?1-.55*Math.max(0,Math.min(1,(600-jetty.gap)/520)):1),J=jetty.g;if(S.mode==='pt')J.visible=false;fauna.berth=jetty.active&&jetty.gap<900;sea.w.hz.value=post.co.u.hz.value=post.vo.u.hz.value=jetty.haze;post.co.u.fogA.value=w?S.fx.fog:0;sky.step(dt,w?sea.x:0);fauna.on=!!S.fx.fauna&&S.mode!=='pt';fauna.update(dt,cam,kn,w,true);sea.w.fogA.value=S.fx.fog;if(w)sea.step(dt,kn,amp);
+  if(sun.shadow.map){s.shMap.value=sun.shadow.map.texture;s.shMat.value=sun.shadow.matrix;post.vo.u.shMat.value=sun.shadow.matrix;s.shOn.value=1}if(isle.shadow.map){s.shMap1.value=isle.shadow.map.texture;s.shMat1.value=isle.shadow.matrix}
+  s.nf.value.set(cam.near,cam.far);s.depT.value=post.dep.value;dome.visible=false;if(w&&S.fx.refl){jetty.jR.value=jetty.jA.value=1-jetty.haze;const v=J.visible;if(jetty.haze>.98)J.visible=false;const gr=jetty.flora.gr;if(gr)gr.visible=false;sea.reflect(scene,cam);J.visible=v;if(gr)gr.visible=true}jetty.jR.value=1;jetty.jA.value=0;
   dome.visible=true;dome.material.uniforms.iv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(post.main);R.setClearColor(0,1);R.clear();R.render(scene,cam);dome.visible=false;post.camera(cam);post.occlusion(S.fx.ao);
   if(w){const u=sea.w;u.colT.value=post.main.texture;u.refT.value=sea.refRT.texture;u.refOn.value=S.fx.refl;u.iv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);sea.spray.visible=!!S.fx.spray&&kn>1;const a=R.autoClear;R.autoClear=false;R.setRenderTarget(post.comp);R.render(sea.scene,cam);R.autoClear=a}

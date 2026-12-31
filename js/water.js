@@ -41,8 +41,9 @@ void main(){vec2 p=vec2(mix(-470.,130.,vUv.x),(vUv.y-.5)*200.);vec4 f=flow(p);fl
  src+=exp(-pow(p.y/6.5,2.))*smoothstep(-101.,-93.,p.x)*smoothstep(-89.,-92.,p.x)*(.16+.75*g*g*1.6)*(.7+.6*ph);
  a+=src*s2*dt*(.5+g);for(int i=0;i<8;i++){vec2 o=p-spl[i].xy;a+=spl[i].w*exp(-dot(o,o)/max(spl[i].z*spl[i].z,.01))*(.4+g);}gl_FragColor=vec4(d<-.6?0.:clamp(a,0.,1.05),0.,0.,1.);}`;
 export const SUNSH=`#include <packing>
-uniform sampler2D shMap,clT;uniform mat4 shMat;uniform float shOn,clExt;uniform vec3 sunDir;
+uniform sampler2D shMap,clT,shMap1;uniform mat4 shMat,shMat1;uniform float shOn,clExt;uniform vec3 sunDir;
 float cloudSh(vec3 p){vec2 g=p.xz-sunDir.xz/max(sunDir.y,.12)*p.y;return textureLod(clT,g/clExt+.5,0.).r;}
+float shRaw1(vec3 c){return any(lessThan(c.xy,vec2(0.)))||any(greaterThan(c.xy,vec2(1.)))||c.z>1.?1.:step(c.z,unpackRGBAToDepth(textureLod(shMap1,c.xy,0.)));}
 float shRaw(vec3 c){return any(lessThan(c.xy,vec2(0.)))||any(greaterThan(c.xy,vec2(1.)))||c.z>1.?1.:step(c.z,unpackRGBAToDepth(textureLod(shMap,c.xy,0.)));}
 `;
 const VIEWZ=`uniform sampler2D depT;uniform vec2 nf;float vz(float d){return nf.x*nf.y/((nf.y-nf.x)*d-nf.y);}\n`;
@@ -58,7 +59,7 @@ void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(
  vec3 r=mix(ripples(o1),ripples(o2),m);float lod=1./(1.+D*D/220000.);n.xz-=r.xy*.125*(.35+.65*wAmp)*lod;n=normalize(n);
  float nv=max(dot(n,V),.02),F=.02+.98*pow(1.-nv,5.);F*=mix(1.,.72,1.-lod);
  float cs=cloudSh(wp),sh=cs;vec4 sc=shMat*vec4(wp,1.);
- if(shOn>0.){float s=0.,g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283;for(int i=0;i<8;i++){float R=sqrt((float(i)+.5)/8.)*.0035,h=float(i)*2.39996+g;s+=shRaw(vec3(sc.xy+n.xz*.004+R*vec2(cos(h),sin(h)),sc.z-.0015));}sh*=s/8.;}
+ if(shOn>0.){vec4 s1=shMat1*vec4(wp,1.);bool o1=max(abs(sc.x-.5),abs(sc.y-.5))>.49;float s=0.,g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283;for(int i=0;i<8;i++){float R=sqrt((float(i)+.5)/8.)*.0035,h=float(i)*2.39996+g;vec2 so=n.xz*.004+R*vec2(cos(h),sin(h));s+=o1?shRaw1(vec3(s1.xy+so*.5,s1.z-.0012)):shRaw(vec3(sc.xy+so,sc.z-.0015));}sh*=s/8.;}
  vec3 sun=sunCol*sh,ir=(sun*max(sunDir.y,0.)+amb*3.14159)*.3183;
  // refleksi: langit HDR + pantulan planar kapal
  vec3 R=reflect(-V,n);R.y=abs(R.y)+.015;R=normalize(R);vec3 rf=skyMap(R).rgb;vec2 ru=rc.xy/rc.w+n.xz*vec2(.11,.16)*min(1.,60./D+.25);vec4 pr=texture2D(refT,ru)*refOn*smoothstep(0.,.02,min(min(ru.x,1.-ru.x),min(ru.y,1.-ru.y)));rf=pr.rgb+rf*(1.-pr.a);
@@ -99,7 +100,7 @@ export class Ocean{
     this.rip=rt(512,512,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});this.rip.texture.anisotropy=8;new Pass(RIP).render(R,this.rip);
     const wv=WAVES.map(([l,a,A])=>{const b=a+2.75;return new T.Vector4(Math.cos(b),Math.sin(b),2*Math.PI/l,A)});
     const s=this.s={flowT:U(this.flowT),kel:U(this.kel.texture),wv:U(wv),wph:U(new Float32Array(8)),spd:U(1),k0:U(.2),wAmp:U(1),bob:U(new T.Vector4()),spl:U([...Array(8)].map(()=>new T.Vector4())),t:U(0),U:U(7),drift:U(0),slam:U(0),pat:U(pat),
-      sunDir:U(sky.sunDir),sunCol:U(sky.sunCol),amb:U(sky.amb),shMap:U(one),shMat:U(new T.Matrix4()),shOn:U(0),clT:U(sky.shT.texture),clExt:U(9000),depT:U(null),nf:U(new T.Vector2()),res:U(new T.Vector2()),sssOn:U(1),...sky.shared};
+      sunDir:U(sky.sunDir),sunCol:U(sky.sunCol),amb:U(sky.amb),shMap:U(one),shMat:U(new T.Matrix4()),shMap1:U(one),shMat1:U(new T.Matrix4()),shOn:U(0),clT:U(sky.shT.texture),clExt:U(9000),depT:U(null),nf:U(new T.Vector2()),res:U(new T.Vector2()),sssOn:U(1),...sky.shared};
     this.foam=[0,1].map(()=>rt(q.foam,q.foam/3|0));this.foamP=new Pass(FOAM,{...s,prev:U(null),dt:U(0)});for(const f of this.foam){R.setRenderTarget(f);R.clear()}
     this.w={...s,colT:U(null),refT:U(null),refM:U(new T.Matrix4()),iv:U(new T.Matrix4()),rip:U(this.rip.texture),foamT:U(null),refOn:U(1),fogA:U(1),hz:U(1)};
     const nx=q.grid,ny=q.grid*.62|0,p=[],ix=[];for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)p.push((i/nx*2-1)*1.14,j/ny*2.9-1.76,0);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;ix.push(a,a+1,b,b,a+1,b+1)}

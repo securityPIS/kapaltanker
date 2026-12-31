@@ -24,9 +24,11 @@ Lalu buka `http://localhost:8000`.
 - `js/materials.js`: tekstur prosedural dan subsurface scattering
 - `js/sky.js`: langit HDR dan awan volumetrik
 - `js/water.js`: laut, flow map, buih, refleksi, percikan
-- `js/post.js`: ambient occlusion, cahaya volumetrik, tone mapping
+- `js/post.js`: ambient occlusion, cahaya volumetrik, tone mapping, dan gradasi warna film
 - `js/fauna.js`: lumba-lumba, paus biru, ikan terbang, dan burung laut
 - `jetty.json`: model jetty dan daratan (GLB terkompresi, base64)
 - `js/jetty.js`: urutan sandar (tombol Spasi), tali tambat, dan lengan bongkar muat
 
 Three.js, three-mesh-bvh, dan three-gpu-pathtracer dimuat dari jsDelivr, jadi perlu koneksi internet.
+- `js/flora.js`: pohon prosedural (instancing dan LOD) serta bilah rumput
+- `js/shore.js`: area bebas tanaman dan garis pantai, dibuat dari model jetty
