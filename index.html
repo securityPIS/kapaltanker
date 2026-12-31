@@ -47,10 +47,11 @@ body.wire #menu .seg button[aria-pressed=true]{background:#e9f3f8;color:#0d1b33}
 .mus{display:flex;gap:6px}.mus .in{flex:1}.mus button{flex:none;border:1px solid var(--ink);border-radius:6px;font-weight:600}#me{margin:6px 0 0;font-size:14px;color:var(--red);font-weight:600}#me:empty{display:none}body.wire #me{color:#ffb4a8}
 #menu details+details{border-top:1px solid var(--line)}
 #menu summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}
-#music{position:fixed;right:16px;bottom:16px;width:min(356px,calc(100% - 32px));background:var(--panel);border-radius:8px;overflow:hidden;z-index:1}
-#music div{display:flex;align-items:center;justify-content:space-between;padding-left:14px;font-weight:600}
-#mv,#mv iframe{display:block;width:100%;height:200px;border:0;padding:0;background:#000}
-body.music #menu{max-height:calc(100% - 344px)}
+#music{position:fixed;right:16px;bottom:16px;width:min(356px,calc(100% - 32px));z-index:1;pointer-events:none}
+#mx{position:relative;display:block;margin:0 0 6px auto;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:#0e162bcc;color:#fff;pointer-events:auto}
+#mx::before{content:"";position:absolute;inset:-12px -8px 0 -12px}#mx svg{display:block;margin:auto}
+#mv,#mv iframe{display:block;width:100%;height:200px;border:0;padding:0;background:#000;pointer-events:auto}
+body.music #menu{max-height:calc(100% - 332px)}
 @media(max-height:600px) and (min-width:720px){body.music #menu{right:380px;top:16px;max-height:calc(100% - 32px)}}
 #sliders label{display:grid;grid-template-columns:1fr auto;padding:4px 14px 2px;font-size:14px}
 #sliders input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--red);cursor:pointer}
@@ -83,7 +84,7 @@ body.music #menu{max-height:calc(100% - 344px)}
 <label class="set file">Langit HDRI<b id="hn">Pilih .hdr</b><input type="file" id="hdr" accept=".hdr"></label></details>
 <details id="parts"><summary>Komponen</summary></details>
 </aside>
-<div id="music" role="region" aria-label="Musik" hidden><div>Musik<button id="mx">Tutup</button></div><div id="mv"></div></div>
+<div id="music" role="region" aria-label="Musik" hidden><button id="mx" aria-label="Tutup musik" title="Tutup musik"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button><div id="mv"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
 <script type="module" src="js/main.js"></script>
 </body></html>
