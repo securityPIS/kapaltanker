@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <title>Tanker Pertamina 45K 3D</title>
-<meta name="claude:search" content="Interactive 3D viewer of a 45,000 DWT oil tanker in Pertamina livery under way at sea. Real-time ocean with planar reflections, wake, spray, volumetric clouds and light, soft shadows, passing dolphins, blue whales, flying fish and seabirds, plus a progressive path tracing mode. Press Space to bring the ship alongside a detailed oil jetty that emerges from the haze, with mooring lines and loading arms connecting. Orbit, change time of day, speed, waves and clouds, isolate parts, and show dimensions or compartments.">
+<meta name="claude:search" content="Interactive 3D viewer of a 45,000 DWT oil tanker in Pertamina livery under way at sea. Real-time ocean with planar reflections, wake, spray, volumetric clouds and light, soft shadows, passing dolphins, blue whales, flying fish and seabirds, plus a progressive path tracing mode. Press Shift for a ship-to-ship oil transfer with a mother vessel and two tugboats. Press Space to bring the ship alongside a detailed oil jetty that emerges from the haze, with mooring lines and loading arms connecting. Orbit, change time of day, speed, waves and clouds, isolate parts, and show dimensions or compartments.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
 <style>
@@ -18,9 +18,8 @@ button,select{font:inherit;color:inherit;background:none;border:0;min-height:44p
 </style></head><body>
 <style>
 #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
-header{position:fixed;left:24px;top:20px;pointer-events:none;max-width:calc(100% - 48px);color:var(--head);text-shadow:0 0 3px var(--glow),0 1px 14px var(--glow),0 0 26px var(--glow)}
-h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
-header p{margin:0}#hint{margin-top:8px;font-weight:700;font-size:17px;min-height:24px}body.wire #hint{display:none}
+header{position:fixed;left:24px;top:20px;pointer-events:none;max-width:calc(100% - 108px);color:var(--head);text-shadow:0 0 3px var(--glow),0 1px 14px var(--glow),0 0 26px var(--glow)}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 #note{display:inline-block;margin-top:10px;background:var(--ink);color:var(--bg);padding:4px 10px;border-radius:4px;text-shadow:none;font-weight:600;font-variant-numeric:tabular-nums}
 #labels span{position:fixed;left:0;top:0;pointer-events:none;background:#0e162b;color:#fff;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap;will-change:transform}
 #load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,80vw);text-align:center}
@@ -28,19 +27,37 @@ header p{margin:0}#hint{margin-top:8px;font-weight:700;font-size:17px;min-height
 #load b{display:block;height:100%;width:0;background:var(--red)}
 </style>
 <canvas id="c" aria-label="Model 3D kapal tanker di laut, seret untuk memutar"></canvas>
-<header><h1>Tanker minyak 45.000 DWT</h1><p id="stat">LOA 182,50 m, lebar 32,20 m, sarat 11,50 m</p><p id="hint" role="status"></p><div id="note" role="status" hidden></div></header>
+<header><h1 id="title">Motor Tanker Pertamina</h1><div id="note" role="status" hidden></div></header>
 <div id="labels"></div>
 <div id="load"><span id="lt">Memuat model 3D</span><i><b id="lb"></b></i></div>
 <style>
-aside{position:fixed;right:16px;top:16px;width:262px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 92px)}
-aside details{background:var(--panel);border-radius:8px;overflow:auto;flex:0 1 auto}aside details:not([open]){flex:none}
-aside summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}
+#mb{position:fixed;right:16px;top:16px;width:48px;height:48px;padding:0;background:var(--panel);border-radius:8px;display:grid;place-items:center;z-index:3}
+#mb span,#mb span::before,#mb span::after{display:block;width:22px;height:2.5px;border-radius:2px;background:currentColor;transition:transform .2s,background-color .2s}
+#mb span::before,#mb span::after{content:"";position:relative}#mb span::before{top:-7px}#mb span::after{top:4.5px}
+#mb[aria-expanded=true] span{background:transparent}#mb[aria-expanded=true] span::before,#mb[aria-expanded=true] span::after{background:currentColor}#mb[aria-expanded=true] span::before{transform:translateY(7px) rotate(45deg)}#mb[aria-expanded=true] span::after{transform:translateY(-4.5px) rotate(-45deg)}
+#menu{position:fixed;right:16px;top:72px;width:min(316px,calc(100% - 32px));max-height:calc(100% - 88px);overflow:auto;overscroll-behavior:contain;background:var(--panel);border-radius:8px;z-index:2;scrollbar-width:thin}
+#menu section{padding:12px 14px 14px;border-bottom:1px solid var(--line)}
+#menu h2{font-size:14px;font-weight:600;margin:0 0 8px}
+.in{width:100%;height:44px;font:inherit;font-size:16px;color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:6px;padding:0 10px}.in::placeholder{color:inherit;opacity:.72}
+.seg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.seg button{grid-column:span 2;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:14px}#modes button,#go button{grid-column:span 3}
+#go kbd{font:inherit;font-size:13px;opacity:.8;margin-left:6px}#go button{font-weight:600;border-color:var(--ink)}
+#menu .seg button[aria-pressed=true]{background:#0e162b;color:#fff;border-color:#0e162b}
+body.wire #menu .seg button[aria-pressed=true]{background:#e9f3f8;color:#0d1b33}
+#hint{margin:10px 0 0;font-size:14px}#hint:empty{display:none}
+.mus{display:flex;gap:6px}.mus .in{flex:1}.mus button{flex:none;border:1px solid var(--ink);border-radius:6px;font-weight:600}#me{margin:6px 0 0;font-size:14px;color:var(--red);font-weight:600}#me:empty{display:none}body.wire #me{color:#ffb4a8}
+#menu details+details{border-top:1px solid var(--line)}
+#menu summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}
+#music{position:fixed;right:16px;bottom:16px;width:min(356px,calc(100% - 32px));background:var(--panel);border-radius:8px;overflow:hidden;z-index:1}
+#music div{display:flex;align-items:center;justify-content:space-between;padding-left:14px;font-weight:600}
+#mv,#mv iframe{display:block;width:100%;height:200px;border:0;padding:0;background:#000}
+body.music #menu{max-height:calc(100% - 344px)}
+@media(max-height:600px) and (min-width:720px){body.music #menu{right:380px;top:16px;max-height:calc(100% - 32px)}}
 #sliders label{display:grid;grid-template-columns:1fr auto;padding:4px 14px 2px;font-size:14px}
 #sliders input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--red);cursor:pointer}
 #sliders output{font-variant-numeric:tabular-nums;font-weight:600}
 #fxs{border-top:1px solid var(--line);margin-top:6px;padding:4px 0}
 #fxs label{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 14px;font-size:14px;cursor:pointer}
-aside input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex:none}
+#menu input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex:none}
 .set{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-left:14px;font-size:14px;min-height:44px}
 .set select{font-size:16px;font-weight:600}
 .set select option{color:#0e162b;background:#fff}
@@ -50,23 +67,23 @@ aside input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex:n
 .row label{display:grid;place-items:center;width:44px;height:40px;cursor:pointer}
 .row button{flex:1;text-align:left;padding:0 10px 0 0;min-height:40px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
 .row button:hover{text-decoration:underline}
-#bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
-#bar>div{display:flex;background:var(--panel);border-radius:8px;overflow:auto hidden;max-width:100%;pointer-events:auto;scrollbar-width:none}
-#bar button[aria-pressed=true]{background:#0e162b;color:#fff}
-body.wire #bar button[aria-pressed=true]{background:#e9f3f8;color:#0d1b33}
-@media(max-width:1000px){aside{top:auto;bottom:176px;right:12px;width:auto;flex-direction:row;align-items:flex-end;max-height:none}aside details[open]{width:min(270px,62vw);max-height:46vh}}
-@media(min-width:1001px) and (max-width:1290px){#bar{right:294px;justify-content:flex-start}}
-@media(max-width:760px){header{left:16px;top:14px}#bar{left:8px;right:8px;bottom:10px;gap:6px}#bar button{padding:0 11px;font-size:14px}}
-@media(min-width:761px) and (max-width:1000px){aside{bottom:128px}}
+@media(max-width:760px){header{left:16px;top:18px}}
 </style>
-<aside>
+<button id="mb" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+<aside id="menu" aria-label="Menu" hidden>
+<section><h2><label for="ti">Judul</label></h2><input class="in" id="ti" type="text" maxlength="60" autocomplete="off" spellcheck="false" value="Motor Tanker Pertamina"></section>
+<section><h2>Perjalanan</h2><div class="seg" id="go"></div><p id="hint" role="status"></p></section>
+<section><h2><label for="ml">Musik dari YouTube</label></h2><div class="mus"><input class="in" id="ml" type="url" inputmode="url" autocomplete="off" placeholder="Tempel tautan" aria-describedby="me"><button id="mp">Putar</button></div><p id="me" aria-live="polite"></p></section>
+<section><h2>Mode</h2><div class="seg" id="modes"></div></section>
+<section><h2>Sudut kamera</h2><div class="seg" id="views"></div></section>
+<section><h2>Tampilkan</h2><div class="seg" id="opts"></div></section>
 <details id="fxp"><summary>Suasana dan efek</summary><div id="sliders"></div><div id="fxs"></div>
 <label class="set">Gradasi warna<select id="grade"><option value="film">Film</option><option value="senja">Senja hangat</option><option value="dingin">Dingin</option><option value="alami">Alami</option></select></label>
 <label class="set">Kualitas<select id="qual"><option value="auto">Otomatis</option><option value="hemat">Hemat</option><option value="tinggi">Tinggi</option></select></label>
 <label class="set file">Langit HDRI<b id="hn">Pilih .hdr</b><input type="file" id="hdr" accept=".hdr"></label></details>
 <details id="parts"><summary>Komponen</summary></details>
 </aside>
-<nav id="bar"><div id="modes"></div><div id="views"></div><div id="opts"></div></nav>
+<div id="music" role="region" aria-label="Musik" hidden><div>Musik<button id="mx">Tutup</button></div><div id="mv"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
 <script type="module" src="js/main.js"></script>
 </body></html>
