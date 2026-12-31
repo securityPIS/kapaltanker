@@ -84,7 +84,7 @@ export class Fauna{
   call(k,cam=this.cam){this.ev[k]=this['new_'+k](cam);this.ev[k].t=0}
   update(dt,cam,kn,water,lit){this.cam=cam;const w=water&&lit&&this.on;this.g.visible=lit&&this.on;for(const f of this.fo)f.w=0;this.sp.mesh.visible=w;if(!this.g.visible)return;const u=kn*.5144;this.t+=dt;
     for(const k in this.m){const sea=k!=='bird';if(sea&&!w){this.ev[k]=null;this.m[k].visible=false;continue}
-      if(!this.ev[k]&&this.t>this.at[k])this.call(k,cam);const e=this.ev[k],m=this.m[k];m.visible=!!e;if(!e)continue;
+      if(!this.ev[k]&&this.t>this.at[k]){if(sea&&this.berth){this.at[k]=this.t+R(8,20);continue}this.call(k,cam)}const e=this.ev[k],m=this.m[k];m.visible=!!e;if(!e)continue;
       if(dt>0||!e.drawn){e.t+=dt;e.drawn=1;this['run_'+k](e,m,dt,u);m.instanceMatrix.needsUpdate=m.an.needsUpdate=true}if(e.t>e.T){this.ev[k]=null;m.visible=false;this.at[k]=this.t+R(...NEXT[k])}}
     this.sp.sync()}
   // --- lumba-lumba: melompat beriringan di samping kapal ---

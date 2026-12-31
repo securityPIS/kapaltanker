@@ -48,10 +48,10 @@ float shRaw(vec3 c){return any(lessThan(c.xy,vec2(0.)))||any(greaterThan(c.xy,ve
 const VIEWZ=`uniform sampler2D depT;uniform vec2 nf;float vz(float d){return nf.x*nf.y/((nf.y-nf.x)*d-nf.y);}\n`;
 const WV=HEIGHT+`varying vec3 wp;varying vec2 p0;varying vec4 rc;uniform mat4 iv,refM;void main(){vec2 n=position.xy;vec4 h=iv*vec4(n,1.,1.);vec3 d=normalize(h.xyz/h.w-cameraPosition);d.y=min(d.y,-cameraPosition.y/26000.);float t=cameraPosition.y/-d.y;vec3 p=cameraPosition+d*t;p0=p.xz;
  float fade=exp(-t/1600.);vec3 q,nn;float J;swell(p0,fade,q,nn,J);vec4 f=flow(p0);vec3 w=wake(p0,f.z);float k=smoothstep(-1.,5.,f.z);wp=vec3(p.x+q.x*k,q.y+w.x,p.z+q.z*k);rc=refM*vec4(wp.x,wp.y*.25,wp.z,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
-const WF=SUNSH+SKY+VIEWZ+HEIGHT+`varying vec3 wp;varying vec2 p0;varying vec4 rc;uniform sampler2D colT,refT,rip,foamT,pat;uniform vec2 res;uniform vec3 sunCol,amb;uniform float t,U,drift,sssOn,refOn,fogA;
+const WF=SUNSH+SKY+VIEWZ+HEIGHT+`varying vec3 wp;varying vec2 p0;varying vec4 rc;uniform sampler2D colT,refT,rip,foamT,pat;uniform vec2 res;uniform vec3 sunCol,amb;uniform float t,U,drift,sssOn,refOn,fogA,hz;
 vec3 rp(vec2 p,float S,float r){float c=cos(r),s=sin(r);vec3 v=texture2D(rip,mat2(c,s,-s,c)*p/S).xyz;return vec3(mat2(c,-s,s,c)*v.xy/S,v.z);}
 vec3 ripples(vec2 p){float a=t;return rp(p+vec2(.9,.35)*a,23.,.4)*3.3+rp(p+vec2(-.5,.8)*a,9.1,1.9)*1.25+rp(p+vec2(.6,-.6)*a*.8,3.3,3.1)*.34;}
-void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(V);V/=D;float sz=-vz(texture2D(depT,uv).x),wz=1./gl_FragCoord.w;if(sz<wz-.02)discard;
+void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(V);V/=D;float sz=-vz(texture2D(depT,uv).x),wz=1./gl_FragCoord.w;vec4 ob=texture2D(colT,uv);float jm=0.;if(sz<wz-.02){jm=hz*(1.-ob.a);if(jm<.004)discard;}
  float fade=exp(-D/1600.);vec3 q,n;float J;swell(p0,fade,q,n,J);vec4 f=flow(p0);vec3 w=wake(p0,f.z);n.xz-=w.yz;float far=smoothstep(350.,2600.,D);n.xz*=1.-.82*far;
  // flow map: dua fase yang saling memudar menggeser riak mengikuti arus di sekitar lambung
  vec2 dev=(f.xy-vec2(-1.,0.))*U,ps=p0+vec2(drift,0.);const float P=2.6;float a=fract(t/P),b=fract(t/P+.5),m=abs(a-.5)*2.;vec2 o1=ps-dev*(a-.5)*P,o2=ps-dev*(b-.5)*P+vec2(5.3,2.7);
@@ -63,7 +63,7 @@ void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(
  // refleksi: langit HDR + pantulan planar kapal
  vec3 R=reflect(-V,n);R.y=abs(R.y)+.015;R=normalize(R);vec3 rf=skyMap(R).rgb;vec2 ru=rc.xy/rc.w+n.xz*vec2(.11,.16)*min(1.,60./D+.25);vec4 pr=texture2D(refT,ru)*refOn*smoothstep(0.,.02,min(min(ru.x,1.-ru.x),min(ru.y,1.-ru.y)));rf=pr.rgb+rf*(1.-pr.a);
  // pembiasan + serapan air
- vec2 ou=uv+n.xz*.035*min(1.,40./D);float oz=-vz(texture2D(depT,ou).x);if(oz<wz)ou=uv,oz=sz;float dep=oz>20000.?1e4:(oz-wz)*D/wz;vec3 ab=exp(-dep*(vec3(.42,.12,.095)+V.y*vec3(.34,.13,.1)));
+ vec2 ou=uv+n.xz*.035*min(1.,40./D);float oz=-vz(texture2D(depT,ou).x);if(oz<wz)ou=uv,oz=sz;float th=(sz-wz)*D/wz;if(jm>0.)oz=1e5,ou=uv;float dep=oz>20000.?1e4:(oz-wz)*D/wz;vec3 ab=exp(-dep*(vec3(.42,.12,.095)+V.y*vec3(.34,.13,.1)));
  vec3 deep=ir*vec3(.012,.052,.066);vec3 body=oz>20000.?deep:texture2D(colT,ou).rgb*ab*vec3(.8,.95,1.)+deep*(1.-ab);
  // hamburan bawah permukaan: matahari menembus puncak ombak
  float bk=pow(max(dot(-V,normalize(sunDir+n*.3)),0.),3.),crest=clamp((q.y+w.x)*.8+.35+r.z*.05,0.,1.6);
@@ -73,10 +73,10 @@ void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(
  // buih
  float fo=0.;vec2 fu=vec2((p0.x+470.)/600.,p0.y/200.+.5);if(fu.x>0.&&fu.x<1.&&abs(fu.y-.5)<.5)fo=texture2D(foamT,fu).r*smoothstep(0.,.08,fu.x)*smoothstep(.5,.44,abs(fu.y-.5));
  fo+=smoothstep(.62,.25,J)*.55*fade+smoothstep(.9,.0,abs(f.z))*(.1+.12*spd)*step(abs(p0.x),92.);
- float pa=mix(texture2D(pat,o1/7.).r,texture2D(pat,o2/7.).r,m)*.62+mix(texture2D(pat,o1/2.1+.3).r,texture2D(pat,o2/2.1+.7).r,m)*.38;pa=mix(.5,pa,clamp(420./D,.35,1.));
+ fo+=(1.-ob.a)*step(0.,th)*smoothstep(1.1,0.,th)*.34*(1.-jm);float pa=mix(texture2D(pat,o1/7.).r,texture2D(pat,o2/7.).r,m)*.62+mix(texture2D(pat,o1/2.1+.3).r,texture2D(pat,o2/2.1+.7).r,m)*.38;pa=mix(.5,pa,clamp(420./D,.35,1.));
  float fm=smoothstep(1.-fo*.72,1.3-fo*.62,pa+.22)*min(1.,fo*2.);vec3 fc=ir*.82+sssOn*sun*vec3(.5,.62,.6)*pow(max(dot(-V,sunDir),0.),4.)*.12;
  c+=ir*vec3(.02,.11,.12)*smoothstep(.1,1.,fo)*.5;c=mix(c,fc,fm*.92);
- c=mix(c,skyMap(normalize(vec3(-V.x,.012,-V.z))).rgb,1.-exp(-pow(max(D-220.,0.)/2300.,1.1)*fogA));gl_FragColor=vec4(c,1.);}`;
+ c=mix(c,skyMap(normalize(vec3(-V.x,.012,-V.z))).rgb,1.-exp(-pow(max(D-220.,0.)/2300.,1.1)*fogA));if(jm>0.){float od=sz*D/wz;vec3 o=mix(ob.rgb,skyMap(normalize(vec3(-V.x,.012,-V.z))).rgb,1.-exp(-pow(max(od-220.,0.)/2300.,1.1)*fogA));c=mix(o,c,jm);}gl_FragColor=vec4(c,1.);}`;
 const SV=HEIGHT+`attribute vec4 sd;attribute vec4 og;uniform float t,U,slam;varying vec2 c;varying float al,vZ;varying vec3 wp;
 float h(float n){return fract(sin(n)*43758.5453);}
 void main(){float life=mix(.9,2.1,sd.y)*(og.w>.5?1.25:1.),k=t/life+sd.x*7.,cy=floor(k),a=fract(k)*life;float r1=h(sd.z*91.+cy*12.9),r2=h(sd.w*57.+cy*7.3),r3=h(sd.x*33.+cy*3.1);vec3 p;float s=spd,sz;
@@ -101,7 +101,7 @@ export class Ocean{
     const s=this.s={flowT:U(this.flowT),kel:U(this.kel.texture),wv:U(wv),wph:U(new Float32Array(8)),spd:U(1),k0:U(.2),wAmp:U(1),bob:U(new T.Vector4()),spl:U([...Array(8)].map(()=>new T.Vector4())),t:U(0),U:U(7),drift:U(0),slam:U(0),pat:U(pat),
       sunDir:U(sky.sunDir),sunCol:U(sky.sunCol),amb:U(sky.amb),shMap:U(one),shMat:U(new T.Matrix4()),shOn:U(0),clT:U(sky.shT.texture),clExt:U(9000),depT:U(null),nf:U(new T.Vector2()),res:U(new T.Vector2()),sssOn:U(1),...sky.shared};
     this.foam=[0,1].map(()=>rt(q.foam,q.foam/3|0));this.foamP=new Pass(FOAM,{...s,prev:U(null),dt:U(0)});for(const f of this.foam){R.setRenderTarget(f);R.clear()}
-    this.w={...s,colT:U(null),refT:U(null),refM:U(new T.Matrix4()),iv:U(new T.Matrix4()),rip:U(this.rip.texture),foamT:U(null),refOn:U(1),fogA:U(1)};
+    this.w={...s,colT:U(null),refT:U(null),refM:U(new T.Matrix4()),iv:U(new T.Matrix4()),rip:U(this.rip.texture),foamT:U(null),refOn:U(1),fogA:U(1),hz:U(1)};
     const nx=q.grid,ny=q.grid*.62|0,p=[],ix=[];for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)p.push((i/nx*2-1)*1.14,j/ny*2.9-1.76,0);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;ix.push(a,a+1,b,b,a+1,b+1)}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);
     this.mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:this.w,vertexShader:fix(WV),fragmentShader:fix(WF),depthTest:false,depthWrite:false,side:T.DoubleSide}));this.mesh.frustumCulled=false;
