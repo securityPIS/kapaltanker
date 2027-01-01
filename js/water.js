@@ -40,7 +40,7 @@ void main(){vec2 p=vec2(mix(-470.,190.,vUv.x),(vUv.y-.5)*200.);vec4 f=flow(p);fl
  src+=exp(-max(d,0.)/.5)*.16*step(-92.,p.x)*step(p.x,80.)*g;
  src+=exp(-pow(p.y/6.5,2.))*smoothstep(-101.,-93.,p.x)*smoothstep(-89.,-92.,p.x)*(.16+.75*g*g*1.6)*(.7+.6*ph);
  a+=src*s2*dt*(.5+g);
- for(int i=0;i<2;i++){if(tg[i].w<.01)continue;vec2 o=p-tg[i].xy;float c=cos(tg[i].z),s=sin(tg[i].z);vec2 l=vec2(o.x*c-o.y*s,o.x*s+o.y*c);float e=length(max(abs(l)-vec2(10.4,.2),0.))-5.5;a+=tg[i].w*dt*(.35+g*1.3)*(p.x<-80.?.3:1.)*(1.5*exp(-pow(l.y/(2.8+max(0.,-l.x-16.)*.13),2.))*smoothstep(-15.,-18.,l.x)*smoothstep(-50.,-22.,l.x)+.55*exp(-e*e/1.1)*smoothstep(-.8,.0,e));}
+ for(int i=0;i<2;i++){float tw=abs(tg[i].w);if(tw<.01)continue;vec2 o=p-tg[i].xy;float c=cos(tg[i].z),s=sin(tg[i].z);vec2 l=vec2(o.x*c-o.y*s,o.x*s+o.y*c);float e=length(max(abs(l)-vec2(10.4,.2),0.))-5.5;if(tg[i].w<0.)l.x=-l.x;a+=tw*dt*(.35+g*1.3)*(p.x<-80.?.3:1.)*(1.5*exp(-pow(l.y/(2.8+max(0.,-l.x-16.)*.13),2.))*smoothstep(-15.,-18.,l.x)*smoothstep(-50.,-22.,l.x)+.55*exp(-e*e/1.1)*smoothstep(-.8,.0,e));}
  for(int i=0;i<8;i++){vec2 o=p-spl[i].xy;a+=spl[i].w*exp(-dot(o,o)/max(spl[i].z*spl[i].z,.01))*(.4+g);}gl_FragColor=vec4(d<-.6?0.:clamp(a,0.,1.05),0.,0.,1.);}`;
 export const SUNSH=`#include <packing>
 uniform sampler2D shMap,clT,shMap1;uniform mat4 shMat,shMat1;uniform float shOn,clExt;uniform vec3 sunDir;

@@ -21,13 +21,14 @@ button,select{font:inherit;color:inherit;background:none;border:0;min-height:44p
 header{position:fixed;left:24px;top:20px;pointer-events:none;max-width:calc(100% - 108px);color:var(--head);text-shadow:0 0 3px var(--glow),0 1px 14px var(--glow),0 0 26px var(--glow)}
 h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 #note{display:inline-block;margin-top:10px;background:var(--ink);color:var(--bg);padding:4px 10px;border-radius:4px;text-shadow:none;font-weight:600;font-variant-numeric:tabular-nums}
+#stage{margin:6px 0 0;font-size:18px;font-weight:600}#stage:empty{display:none}
 #labels span{position:fixed;left:0;top:0;pointer-events:none;background:#0e162b;color:#fff;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap;will-change:transform}
 #load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,80vw);text-align:center}
 #load i{display:block;height:6px;background:var(--line);margin-top:10px;border-radius:3px;overflow:hidden}
 #load b{display:block;height:100%;width:0;background:var(--red)}
 </style>
 <canvas id="c" aria-label="Model 3D kapal tanker di laut, seret untuk memutar"></canvas>
-<header><h1 id="title">Motor Tanker Pertamina</h1><div id="note" role="status" hidden></div></header>
+<header><h1 id="title">Motor Tanker Pertamina</h1><p id="stage"></p><div id="note" role="status" hidden></div></header>
 <div id="labels"></div>
 <div id="load"><span id="lt">Memuat model 3D</span><i><b id="lb"></b></i></div>
 <style>

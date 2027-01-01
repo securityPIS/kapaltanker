@@ -33,6 +33,6 @@ Three.js, three-mesh-bvh, dan three-gpu-pathtracer dimuat dari jsDelivr, jadi pe
 - `js/flora.js`: pohon prosedural (instancing dan LOD) serta bilah rumput
 - `js/shore.js`: area bebas tanaman dan garis pantai, dibuat dari model jetty
 - `sts.json`: kapal induk 245 m, tugboat ASD 32 m, dan fender Yokohama (GLB terkompresi, base64)
-- `js/sts.js`: urutan ship-to-ship transfer (tombol Shift)
+- `js/sts.js`: urutan ship-to-ship transfer enam tahap sesuai panduan manuver tug (tombol Shift)
 - `js/stsdata.js`: titik tali tambat, selang, dan fender, dibuat dari model STS
 - `js/music.js`: pemutar YouTube di kanan bawah; `LAGU` berisi playlist bawaan
