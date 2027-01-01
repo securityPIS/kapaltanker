@@ -36,3 +36,4 @@ Three.js, three-mesh-bvh, dan three-gpu-pathtracer dimuat dari jsDelivr, jadi pe
 - `js/sts.js`: urutan ship-to-ship transfer enam tahap sesuai panduan manuver tug (tombol Shift)
 - `js/stsdata.js`: titik tali tambat, selang, dan fender, dibuat dari model STS
 - `js/music.js`: pemutar YouTube di kanan bawah; `LAGU` berisi playlist bawaan
+- `js/name.js`, `js/namedata.js`: nama kapal di haluan, anjungan, dan buritan yang bisa diganti dari menu

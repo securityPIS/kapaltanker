@@ -12,6 +12,7 @@ import {Fauna} from './fauna.js';
 import {Jetty} from './jetty.js';
 import {STS} from './sts.js';
 import './music.js';
+import {ShipName} from './name.js';
 const $=i=>document.getElementById(i),SIZE=3520334,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TIERS={ // tingkat kualitas: ukuran peta langit, bayangan, refleksi, partikel, dan langkah raymarch
  hemat:{px:.8,sky:2048,skyLow:768,skySteps:36,skyParts:48,shadow:2048,msaa:0,refl:.35,foam:1024,grid:150,spray:1800,warm:60,vol:12,flora:.5,grass:.3},
@@ -108,6 +109,8 @@ function menu(on){$('menu').hidden=!on;$('mb').setAttribute('aria-expanded',on);
 const tuck=()=>{if(innerWidth<=1000)menu(false)};
 const cap=(b,t,k)=>{if(b.dataset.t===t)return;b.dataset.t=t;b.textContent=t;if(!phone){const e=document.createElement('kbd');e.textContent=k;b.append(e)}};cap($('o-dock'),'Sandar','Spasi');cap($('o-sts'),'STS','Shift');
 $('mb').onclick=()=>menu($('menu').hidden);addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden){menu(false);$('mb').focus()}});
+let hullName=null;const rename=()=>{if(!hullName)return;const v=$('ni').value,t=hullName.set(v);sun.shadow.needsUpdate=true;$('ne').textContent=t.length<v.trim().replace(/\s+/g,' ').length?`Tertulis: ${t||'(kosong)'}. Sebagian tanda tidak bisa dicetak.`:''};
+$('ni').oninput=rename;$('ni').onchange=()=>{if(pt)restartPT()};$('ni').onkeydown=e=>{if(e.key==='Enter')$('ni').blur()};
 $('ti').oninput=()=>{$('title').textContent=$('ti').value};$('ti').onkeydown=e=>{if(e.key==='Enter')$('ti').blur()};
 // ---------- sandar ke jetty ----------
 let auto=0,hintT=0;let sayT=0;const say=t=>{$('hint').textContent=t;hintT=3;note(t);clearTimeout(sayT);sayT=setTimeout(()=>{if($('note').textContent===t)note('')},3200)};
@@ -165,6 +168,7 @@ load().then(async g=>{model=g.scene;ship.add(model);scene.updateMatrixWorld(true
   model.traverse(o=>{let p=o;while(p){if(p.name==='Interior_Compartments')o.userData.inner=1;p=p.parent}if(o.isMesh)ms.push(o)});
   for(const o of ms){boxUV(o,inv,!!o.geometry.attributes.uv);orig.set(o,o.material);o.receiveShadow=true;if(!o.userData.inner)tri+=o.geometry.index.count/3}
   await pause();await dress(ms,AN,p=>bar(.6+p*.3,'Membuat tekstur prosedural'));mats=[...new Set(ms.map(m=>m.material))];pat=foamTex(AN);
+  hullName=new ShipName(ship,model);rename();
   for(const k in NAMES){const o=model.getObjectByName(k);if(!o)continue;const d=document.createElement('div'),l=document.createElement('label'),i=document.createElement('input'),b=document.createElement('button');d.className='row';i.type='checkbox';i.checked=true;i.id='p-'+k;i.setAttribute('aria-label','Tampilkan '+NAMES[k]);
     i.onchange=()=>{o.visible=i.checked;sun.shadow.needsUpdate=true;if(pt)restartPT()};b.textContent=NAMES[k];b.title='Dekatkan kamera';b.onclick=()=>{o.visible=i.checked=true;sun.shadow.needsUpdate=true;focus(o);tuck()};l.append(i);d.append(l,b);$('parts').append(d)}
   for(const k in COMP){const o=model.getObjectByName(k);if(o){const b=new T.Box3().setFromObject(o),c=b.getCenter(new T.Vector3());c.z=b.max.z;if(k==='Pump_Room')c.y=b.max.y+2;if(k==='Engine_Room')c.x-=3;label(COMP[k],c,()=>S.mode==='tank')}}

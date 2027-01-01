@@ -46,6 +46,7 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;le
 body.wire #menu .seg button[aria-pressed=true]{background:#e9f3f8;color:#0d1b33}
 #hint{margin:10px 0 0;font-size:14px}#hint:empty{display:none}
 .mus{display:flex;gap:6px}.mus .in{flex:1}.mus button{flex:none;border:1px solid var(--ink);border-radius:6px;font-weight:600}#me{margin:6px 0 0;font-size:14px;color:var(--red);font-weight:600}#me:empty{display:none}body.wire #me{color:#ffb4a8}
+#ni{text-transform:uppercase}#ne{margin:6px 0 0;font-size:14px}#ne:empty{display:none}
 #menu details+details{border-top:1px solid var(--line)}
 #menu summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}
 #music{position:fixed;right:16px;bottom:16px;width:min(356px,calc(100% - 32px));z-index:1;pointer-events:none}
@@ -74,6 +75,7 @@ body.music #menu{max-height:calc(100% - 332px)}
 <button id="mb" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
 <aside id="menu" aria-label="Menu" hidden>
 <section><h2><label for="ti">Judul</label></h2><input class="in" id="ti" type="text" maxlength="60" autocomplete="off" spellcheck="false" value="Motor Tanker Pertamina"></section>
+<section><h2><label for="ni">Nama kapal di haluan, anjungan, buritan</label></h2><input class="in" id="ni" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" value="PERTAMINA" aria-describedby="ne"><p id="ne" aria-live="polite"></p></section>
 <section><h2>Perjalanan</h2><div class="seg" id="go"></div><p id="hint" role="status"></p></section>
 <section><h2><label for="ml">Musik: tautan playlist atau video YouTube</label></h2><div class="mus"><input class="in" id="ml" type="url" inputmode="url" autocomplete="off" placeholder="Tempel tautan" aria-describedby="me"><button id="mp">Putar</button></div><p id="me" aria-live="polite"></p></section>
 <section><h2>Mode</h2><div class="seg" id="modes"></div></section>
