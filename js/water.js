@@ -72,7 +72,7 @@ void main(){vec2 uv=gl_FragCoord.xy/res;vec3 V=cameraPosition-wp;float D=length(
  float bk=pow(max(dot(-V,normalize(sunDir+n*.3)),0.),3.),crest=clamp((q.y+w.x)*.8+.35+r.z*.05,0.,1.6);
  body+=sssOn*sun*vec3(.008,.062,.056)*(bk*crest*.8+.11*crest*max(sunDir.y,.1)*(1.-n.y+.12)*2.);
  vec3 c=mix(body,rf,F);
- float ro=mix(.24,.09,lod)+.06*mn,al=ro*ro;vec3 H=normalize(V+sunDir);float nh=max(dot(n,H),0.),dn=nh*nh*(al*al-1.)+1.;c+=sun*mix(vec3(1.),vec3(1.35,.72,.27),mn)*mix(1.,mix(.25,.42,mn),far)*min(al*al/(3.14159*dn*dn)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*.25/max(nv,.12),30.);
+ float ro=mix(.24,.09,lod)+.06*mn,al=ro*ro;vec3 H=normalize(V+sunDir);float nh=max(dot(n,H),0.),dn=nh*nh*(al*al-1.)+1.;c+=sun*mix(vec3(1.),vec3(.80,.40,.135),mn)*mix(1.,mix(.25,.42,mn),far)*min(al*al/(3.14159*dn*dn)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*.25/max(nv,.12),30.);
  // buih
  float fo=0.;vec2 fu=vec2((p0.x+470.)/660.,p0.y/200.+.5);if(fu.x>0.&&fu.x<1.&&abs(fu.y-.5)<.5)fo=texture2D(foamT,fu).r*smoothstep(0.,.08,fu.x)*smoothstep(.5,.44,abs(fu.y-.5));
  fo+=smoothstep(.62,.25,J)*.55*fade+smoothstep(.9,.0,abs(f.z))*(.1+.12*spd)*step(abs(p0.x),92.);

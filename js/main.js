@@ -17,8 +17,8 @@ import './music.js';
 import {ShipName} from './name.js';
 const $=i=>document.getElementById(i),SIZE=3520334,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TIERS={ // tingkat kualitas: ukuran peta langit, bayangan, refleksi, partikel, dan langkah raymarch
- hemat:{px:.8,sky:2048,skyLow:768,skySteps:36,skyParts:48,shadow:2048,msaa:0,refl:.35,foam:1024,grid:150,spray:1800,warm:60,vol:12,flora:.5,grass:.3},
- tinggi:{px:1.5,sky:4096,skyLow:1024,skySteps:60,skyParts:72,shadow:4096,msaa:4,refl:.5,foam:1536,grid:250,spray:9000,warm:120,vol:28,flora:1,grass:1}};
+ hemat:{px:.8,sky:3072,skyLow:768,skySteps:36,skyParts:80,shadow:2048,msaa:0,refl:.35,foam:1024,grid:150,spray:1800,warm:60,vol:12,flora:.5,grass:.3},
+ tinggi:{px:1.5,sky:6144,skyLow:1024,skySteps:56,skyParts:120,shadow:4096,msaa:4,refl:.5,foam:1536,grid:250,spray:9000,warm:120,vol:28,flora:1,grass:1}};
 const S={hour:8.4,kn:14,wave:1,cloud:.5,mode:'real',water:true,run:!calm,rot:false,dims:false,q:'auto',grade:'film',fx:{shadow:1,ao:1,sss:1,refl:1,spray:1,vol:1,fog:1,fauna:1}};
 const jetty=new Jetty();
 // bayangan lembut PCSS: makin jauh dari benda penghalang, makin lebar tepinya
@@ -86,7 +86,8 @@ function setWater(on){S.water=on;ctl.maxPolarAngle=Math.PI;if(sky){sky.eq.u.sea.
 const VW={'3D':[[268,54,118],[100,11,0]],'Samping':[[82.75,20,430],[82.75,18,0]],'Depan':[[460,24,0],[82,21,0]],'Belakang':[[-300,30,0],[82,21,0]],'Atas':[[82.75,440,.5],[82.75,0,0]],'Langit':0};
 const HALF={'Samping':[104,34],'Depan':[25,30],'Belakang':[25,30],'Atas':[104,30],'3D':[94,38]};
 function go(p,t,ms=900){const a=cam.position.clone(),b=ctl.target.clone(),s=performance.now();if(calm)ms=1;tween=n=>{let k=Math.max(0,Math.min(1,(n-s)/ms));k=k*k*(3-2*k);cam.position.lerpVectors(a,p,k);ctl.target.lerpVectors(b,t,k);if(k>=1)tween=null}}
-function view(n,ms){if(n==='Langit'){const d=sky.sunDir,h=Math.hypot(d.x,d.z)||1,L=245*Math.max(1,1.25/((W-PW)/H));S.rot=false;ctl.maxPolarAngle=Math.PI;go(new T.Vector3(-d.x/h*L,11,-d.z/h*L),new T.Vector3(0,11+L*Math.tan(Math.min(.17,Math.max(.085,Math.asin(d.y)*.55))),0),ms);press();return}const[p,t]=VW[n],tt=V(...t),d=V(...p).sub(tt).normalize(),h=Math.tan(cam.fov*Math.PI/360),[w,hh]=n==='Samping'&&S.dims?[112,44]:HALF[n],as=(W-PW)/H,L=Math.max(w/(h*as),hh/h)*1.06+(n==='Depan'||n==='Belakang'?95:0);S.rot=false;go(tt.clone().addScaledVector(d,L),tt,ms);press()}
+function view(n,ms){if(n==='Langit'){ // dari buritan kanan, menghadap haluan dan bulan di depannya
+  const as=(W-PW)/H,L=255*Math.max(1,.95/as),s=Math.min(.27,Math.tan(.279)*as*.36),b=Math.atan2(sky.sunDir.z,sky.sunDir.x)-s,a=b+s*.55,P=new T.Vector3(-Math.cos(b)*L,36,-Math.sin(b)*L),e=Math.min(.05,Math.max(-.03,Math.asin(sky.sunDir.y)-.165));S.rot=false;ctl.maxPolarAngle=Math.PI;go(P,P.clone().add(new T.Vector3(Math.cos(a)*L,Math.tan(e)*L,Math.sin(a)*L)),ms);press();return}const[p,t]=VW[n],tt=V(...t),d=V(...p).sub(tt).normalize(),h=Math.tan(cam.fov*Math.PI/360),[w,hh]=n==='Samping'&&S.dims?[112,44]:HALF[n],as=(W-PW)/H,L=Math.max(w/(h*as),hh/h)*1.06+(n==='Depan'||n==='Belakang'?95:0);S.rot=false;go(tt.clone().addScaledVector(d,L),tt,ms);press()}
 function focus(o){if(UNDER.has(o.name)&&S.water)setWater(false);const b=new T.Box3().setFromObject(o),c=b.getCenter(new T.Vector3()),s=b.getSize(new T.Vector3()),r=Math.max(7,s.length()/2);let d=cam.position.clone().sub(ctl.target).normalize();
   if(b.max.x<-CX+35)d.set(s.x>30?.8:-.75,.42,.75);d.y=Math.max(d.y,.22);if(o.name==='Propeller_Rudder')d.set(-.8,.02,.6);if(o.name==='Navigation_Bridge'||o.name==='Superstructure_Aft')d.set(.85,.38,.6);d.normalize();S.rot=false;press();go(c.clone().addScaledVector(d,r/Math.sin(cam.fov*Math.PI/360)/Math.min(1,(W-PW)/H)*.95),c)}
 // ---------- kontrol ----------

@@ -10,7 +10,7 @@ export class Pass{
     this.m=new T.ShaderMaterial({uniforms,vertexShader:'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:fix('varying vec2 vUv;\n'+frag),depthTest:false,depthWrite:false,...opt});
     this.q=new T.Mesh(geo,this.m);this.q.frustumCulled=false;this.s=new T.Scene();this.s.add(this.q);this.s.matrixWorldAutoUpdate=false;
   }
-  render(R,rt){const a=R.autoClear;R.autoClear=false;R.setRenderTarget(rt);R.render(this.s,cam);R.autoClear=a}
+  render(R,rt,layer){const a=R.autoClear;R.autoClear=false;R.setRenderTarget(rt,layer);R.render(this.s,cam);R.autoClear=a}
 }
 export const rt=(w,h,o={})=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,...o});
 export const U=v=>({value:v});
