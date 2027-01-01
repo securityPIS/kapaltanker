@@ -22,7 +22,7 @@ Lalu buka `http://localhost:8000`.
 - `tanker.json`: model kapal (GLB terkompresi, base64)
 - `js/main.js`: adegan, kamera, mode tampilan, path tracing
 - `js/materials.js`: tekstur prosedural dan subsurface scattering
-- `js/sky.js`: langit HDR dan awan volumetrik
+- `js/sky.js`: langit HDR 24 jam, awan volumetrik, bulan purnama, dan bintang
 - `js/water.js`: laut, flow map, buih, refleksi, percikan
 - `js/post.js`: ambient occlusion, cahaya volumetrik, tone mapping, dan gradasi warna film
 - `js/fauna.js`: lumba-lumba, paus biru, ikan terbang, dan burung laut
@@ -37,3 +37,5 @@ Three.js, three-mesh-bvh, dan three-gpu-pathtracer dimuat dari jsDelivr, jadi pe
 - `js/stsdata.js`: titik tali tambat, selang, dan fender, dibuat dari model STS
 - `js/music.js`: pemutar YouTube di kanan bawah; `LAGU` berisi playlist bawaan
 - `js/name.js`, `js/namedata.js`: nama kapal di haluan, anjungan, dan buritan yang bisa diganti dari menu
+- `js/lights.js`: lampu malam kapal, jetty, kilang, dan tug beserta pendarnya
+- `js/paint.js`: warna lambung atas dan bawah yang bisa diganti dari menu

@@ -51,7 +51,7 @@ const KIND={
  soot:{tile:1.2,k:2,f(h,c,r){const a=fbm(6,6,6),g=fbm(80,80,2);each(i=>{h[i]=a[i]*3+g[i];const s=.6+a[i]*.8;c[i*3]=s*1.04;c[i*3+1]=s;c[i*3+2]=s*.96;r[i]=.5+a[i]*.22})}}
 };
 const enc=new Uint8Array(4097);for(let i=0;i<=4096;i++){const x=i/4096;enc[i]=Math.round(255*(x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055))}
-const HEAD=.8,RG=.6; // ruang cadangan warna dan nilai tengah kekasaran
+export const HEAD=.8,RG=.6; // ruang cadangan warna dan nilai tengah kekasaran
 function tex(d,srgb,rep,an,w=N,h=N){const t=new T.DataTexture(d,w,h);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=an;if(srgb)t.colorSpace=T.SRGBColorSpace;t.repeat.set(rep,rep);t.needsUpdate=true;return t}
 function normals(h,w,H,k){const n=new Uint8Array(w*H*4);for(let y=0;y<H;y++)for(let x=0;x<w;x++){const i=y*w+x,dx=(h[y*w+(x+1)%w]-h[y*w+(x+w-1)%w])*k*.5,dy=(h[((y+1)%H)*w+x]-h[((y+H-1)%H)*w+x])*k*.5,l=1/Math.hypot(dx,dy,1);n[i*4]=(-dx*l*.5+.5)*255;n[i*4+1]=(-dy*l*.5+.5)*255;n[i*4+2]=(l*.5+.5)*255;n[i*4+3]=255}return n}
 function kind(name,an){const K=KIND[name],h=new Float32Array(A),c=new Float32Array(A*3),r=new Float32Array(A),m=new Float32Array(A).fill(1);K.f(h,c,r,m);
@@ -68,6 +68,8 @@ const USE={Concrete:'concrete',Concrete_Dark:'concrete',Concrete_Painted:'concre
 // tembus cahaya matahari: warna x kekuatan
 const SSS={Flag_Red:[1,.12,.06,1],Marking_White:[1,.95,.85,.5],Lifeboat_Orange:[1,.3,.06,.5],Leaf_A:[.35,.62,.08,.5],Leaf_B:[.3,.55,.08,.5],Mooring_Rope:[1,.7,.32,.45],Lamp_Lens:[1,.85,.55,.8],NavLight_Red:[1,.06,.04,1],NavLight_Green:[.05,1,.3,1]};
 export const sssOn={value:1};
+// lampu yang menyala malam hari, dan terang jendela kamar
+export const lamps=[],winK={value:0};
 const kinds={};
 export async function dress(meshes,an,tick){
   const mats=new Set(meshes.map(m=>m.material)),need=new Set([...mats].map(m=>USE[m.name]).filter(Boolean));need.add('deck');let k=0;
@@ -80,7 +82,8 @@ export async function dress(meshes,an,tick){
       if(n==='steel'||n==='grate'||n==='rust'||n==='bronze'){m.metalnessMap=K.rm;m.metalness=n==='bronze'?1:n==='grate'?.75:.85}else m.metalness=0;
       m.roughness/=RG;if(n==='glass')m.roughness=.1;if(n==='bronze')m.color.multiplyScalar(1.05)}
     if(m.map)m.map.anisotropy=an;
-    if(m.emissiveIntensity&&/Lamp|NavLight/.test(m.name))m.emissiveIntensity*=2.5;
+    if(m.emissiveIntensity&&/Lamp|NavLight/.test(m.name))m.emissiveIntensity*=2.5;if(/^(Lamp_Lens|NavLight_|Flare_Flame)/.test(m.name))lamps.push({m,i:m.emissiveIntensity,flame:m.name==='Flare_Flame'});
+    if(m.name==='Glass_Tinted'){m.userData.win=1;m.onBeforeCompile=sh=>{sh.uniforms.winK=winK;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float lit;varying float vLit;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLit=lit;');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLit;uniform float winK;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.58,.25)*vLit*winK;')};m.customProgramCacheKey=()=>'win'}
     const s=SSS[m.name];
     if(s){m.userData.sss=1;m.onBeforeCompile=sh=>{sh.uniforms.sssOn=sssOn;sh.uniforms.sssC={value:new T.Vector4(...s)};
       // hamburan bawah permukaan: cahaya matahari yang menembus lapisan tipis ke arah kamera
@@ -91,6 +94,10 @@ reflectedLight.directDiffuse+=directionalLights[0].color*sssC.rgb*(sssC.a*thru*s
 #endif`)};m.customProgramCacheKey=()=>'sss'}
     m.needsUpdate=true}
   return kinds}
+// jendela: tiap kaca diberi nyala acak (kamar terang, anjungan redup) lewat atribut vertex
+export function windows(mesh,path){if(mesh.material.name!=='Glass_Tinted')return;const g=mesh.geometry,P=g.attributes.position,n=P.count,I=g.index,up=new Int32Array(n).map((_,i)=>i),f=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i},key=new Map(),L=new Float32Array(n);
+  for(let i=0;i<n;i++){const k=P.getX(i).toFixed(4)+','+P.getY(i).toFixed(4)+','+P.getZ(i).toFixed(4);if(key.has(k))up[f(i)]=f(key.get(k));else key.set(k,i)}for(let i=0;i<I.count;i+=3){const a=f(I.getX(i));up[f(I.getX(i+1))]=a;up[f(I.getX(i+2))]=a}
+  const room=/House|Superstructure|Building|Control|Access/.test(path)&&!/Deck_House/.test(path),brg=/Bridge|Wheelhouse/.test(path),v={};for(let i=0;i<n;i++){const r=f(i);v[r]??=(h=>room?(h<.6?.5+h*1.2:.03):brg?.07:0)((Math.sin(P.getX(r)*127.1+P.getY(r)*311.7+P.getZ(r)*74.7)*43758.5453%1+1)%1);L[i]=v[r]}g.setAttribute('lit',new T.BufferAttribute(L,1))}
 // UV proyeksi kotak dalam satuan meter, supaya ukuran tekstur seragam di semua komponen
 export function boxUV(mesh,inv,keep){
   const g=mesh.geometry,P=g.attributes.position,Q=g.attributes.normal,V=g.attributes.uv,I=g.index,n=P.count,M=new T.Matrix4().multiplyMatrices(inv,mesh.matrixWorld),v=new T.Vector3(),W=new Float32Array(n*3);

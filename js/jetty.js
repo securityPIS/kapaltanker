@@ -1,7 +1,7 @@
 // Jetty curah cair: muncul dari kabut, kapal mendekat perlahan lalu sandar. Dijalankan dengan tombol Spasi.
 import * as T from 'three';
 import {U,pause} from './common.js';
-import {dress,boxUV,sssOn} from './materials.js';
+import {dress,boxUV,sssOn,windows} from './materials.js';
 import {Flora} from './flora.js';
 const FAR=1900,LAT=42,ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 // cuaca pada permukaan: variasi warna skala besar, lelehan karat, debu, lumut, dan pita basah pasang surut
@@ -22,7 +22,7 @@ vec4 n1=texture2D(pat,vLP.xz/61.),n2=texture2D(pat,vLP.xz/13.+.3+vLP.y*.02);floa
   if(k===6)s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','float fl=texture2D(pat,vec2(hz/7.,vLP.y/9.-wT*.9)).g;totalEmissiveRadiance*=mix(vec3(1.4,.5,.12),vec3(2.2,1.7,1.),smoothstep(.4,.65,fl))*(.5+1.3*fl);')}
 // alfa keluaran menandai piksel jetty/STS supaya bisa dilebur ke kabut, bukan muncul tiba-tiba
 export function skin(ms,{jR,jA,...wu},local=false){
-  for(const t of new Set(ms.map(o=>o.material))){const old=t.onBeforeCompile,k=local&&t.name==='Paint_White'?8:TK[t.name]||0,pre=t.userData.sss||t.name==='Cargo_Hose',key=(local?'l':'')+(t.name==='Cargo_Hose'?'h':t.userData.sss?'js'+t.name:'j')+k;t.onBeforeCompile=(s,r)=>{if(pre)old.call(t,s,r);if(k)weather(s,k,wu,local);s.uniforms.jR=jR;s.uniforms.jA=jA;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float jR,jA;').replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*jR,jA);')};t.customProgramCacheKey=()=>key;t.needsUpdate=true}}
+  for(const t of new Set(ms.map(o=>o.material))){const old=t.onBeforeCompile,k=local&&t.name==='Paint_White'?8:TK[t.name]||0,pre=t.userData.sss||t.userData.win||t.name==='Cargo_Hose',key=(local?'l':'')+(t.userData.win?'w':'')+(t.name==='Cargo_Hose'?'h':t.userData.sss?'js'+t.name:'j')+k;t.onBeforeCompile=(s,r)=>{if(pre)old.call(t,s,r);if(k)weather(s,k,wu,local);s.uniforms.jR=jR;s.uniforms.jA=jA;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float jR,jA;').replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*jR,jA);')};t.customProgramCacheKey=()=>key;t.needsUpdate=true}}
 const L1=10.4,L2=10.8,TY=15.2,TZ=-25; // lengan bongkar muat: panjang dan poros
 // [titik di kapal, kait di dolphin]
 const LINES=[[[79.05,10.75,-9.7],[147.3,6.75,-51.4]],[[79.05,10.75,-9.9],[150.7,6.75,-52]],[[75.65,10.6,-11.2],[94.3,6.75,-51.4]],[[75.65,10.6,-11.4],[97.7,6.75,-52]],[[36.25,7.55,-15.7],[-49,6.6,-23.2]],[[-35.15,7.55,-15.7],[41,6.6,-23.2]],[[-89.75,7.9,-9.2],[-158.7,6.75,-51.4]],[[-89.75,7.9,-9.4],[-155.3,6.75,-52]],[[-85.35,7.8,-11.3],[-105.7,6.75,-51.4]],[[-85.35,7.8,-11.5],[-102.3,6.75,-52]]];
@@ -30,7 +30,7 @@ export class Jetty{
   constructor(){this.flora=new Flora(sssOn);this.jp=this.flora.jp;this.g=new T.Group();this.g.add(this.flora.g);this.g.visible=false;this.state='laut';this.d=FAR;this.lat=LAT;this.k=0;this.v=0;this.haze=1;this.jR=U(1);this.jA=U(0);this.ready=false}
   async load(url,parse,an,rope,pat,q){
     const g=await parse(await fetch(url));const m=this.model=g.scene;this.g.add(m);this.g.position.set(0,0,0);this.g.updateMatrixWorld(true);const ms=[];m.traverse(o=>o.isMesh&&ms.push(o));const inv=this.g.matrixWorld.clone().invert();
-    let n=0;for(const o of ms){boxUV(o,inv,false);let p=o,s='';while(p&&p!==m){s=p.name+s;p=p.parent}o.receiveShadow=true;o.castShadow=!s.includes('Shore_');if(++n%12===0)await pause()}
+    let n=0;for(const o of ms){boxUV(o,inv,false);let p=o,s='';while(p&&p!==m){s=p.name+s;p=p.parent}windows(o,s);o.receiveShadow=true;o.castShadow=!s.includes('Shore_');if(++n%12===0)await pause()}
     const bark=new T.MeshStandardMaterial({name:'Bark',color:0x7a6a58,roughness:.9});await dress([...ms,{material:bark}],an,()=>{});const wu={jp:this.jp,pat:U(pat),fld:this.flora.map,wT:this.flora.wT};
     skin(ms,{...wu,jR:this.jR,jA:this.jA});
     this.arm=[1,2,3,4].map(i=>['In','Out','Cpl'].map(k=>m.getObjectByName(`MLA_${i}_${k}`)));this.gang=m.getObjectByName('Gangway_Arm');

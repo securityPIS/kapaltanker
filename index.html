@@ -55,9 +55,14 @@ body.wire #menu .seg button[aria-pressed=true]{background:#e9f3f8;color:#0d1b33}
 #mv,#mv iframe{display:block;width:100%;height:200px;border:0;padding:0;background:#000;pointer-events:auto}
 body.music #menu{max-height:calc(100% - 332px)}
 @media(max-height:600px) and (min-width:720px){body.music #menu{right:380px;top:16px;max-height:calc(100% - 32px)}}
-#sliders label{display:grid;grid-template-columns:1fr auto;padding:4px 14px 2px;font-size:14px}
-#sliders input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--red);cursor:pointer}
-#sliders output{font-variant-numeric:tabular-nums;font-weight:600}
+#tod{grid-template-columns:repeat(4,1fr)}#tod button{grid-column:auto}
+.sw{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0 0 8px}.sw:last-child{margin:0}.sw p{grid-column:1/-1;margin:0;font-size:14px}
+.sw button{min-height:38px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--c);position:relative}.sw button[aria-pressed=true]{outline:2.5px solid var(--ink);outline-offset:2px}
+.sw input{width:100%;height:38px;padding:0;border:1px solid var(--ink);border-radius:6px;background:conic-gradient(#e33,#ec3,#3b5,#3bd,#35e,#d3c,#e33);cursor:pointer}.sw input::-webkit-color-swatch-wrapper{padding:9px}.sw input::-webkit-color-swatch{border:2px solid #fff;border-radius:50%}
+#sliders label,#time label{display:grid;grid-template-columns:1fr auto;padding:4px 14px 2px;font-size:14px}
+#time label{padding:8px 0 0}
+#sliders input,#time input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--red);cursor:pointer}
+#sliders output,#time output{font-variant-numeric:tabular-nums;font-weight:600}
 #fxs{border-top:1px solid var(--line);margin-top:6px;padding:4px 0}
 #fxs label{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 14px;font-size:14px;cursor:pointer}
 #menu input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex:none}
@@ -76,8 +81,10 @@ body.music #menu{max-height:calc(100% - 332px)}
 <aside id="menu" aria-label="Menu" hidden>
 <section><h2><label for="ti">Judul</label></h2><input class="in" id="ti" type="text" maxlength="60" autocomplete="off" spellcheck="false" value="Motor Tanker Pertamina"></section>
 <section><h2><label for="ni">Nama kapal di haluan, anjungan, buritan</label></h2><input class="in" id="ni" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" value="PERTAMINA" aria-describedby="ne"><p id="ne" aria-live="polite"></p></section>
+<section><h2>Waktu</h2><div class="seg" id="tod"></div><div id="time"></div></section>
 <section><h2>Perjalanan</h2><div class="seg" id="go"></div><p id="hint" role="status"></p></section>
 <section><h2><label for="ml">Musik: tautan playlist atau video YouTube</label></h2><div class="mus"><input class="in" id="ml" type="url" inputmode="url" autocomplete="off" placeholder="Tempel tautan" aria-describedby="me"><button id="mp">Putar</button></div><p id="me" aria-live="polite"></p></section>
+<section id="hp"><h2>Warna lambung</h2></section>
 <section><h2>Mode</h2><div class="seg" id="modes"></div></section>
 <section><h2>Sudut kamera</h2><div class="seg" id="views"></div></section>
 <section><h2>Tampilkan</h2><div class="seg" id="opts"></div></section>

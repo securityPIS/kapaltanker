@@ -2,7 +2,7 @@
 // Tahap: 1 pertemuan dan pengikatan, 2 pendekatan, 3 mendorong, 4 menahan posisi, 5 siaga saat transfer, 6 menarik. Tombol Shift.
 import * as T from 'three';
 import {U,pause} from './common.js';
-import {dress,boxUV} from './materials.js';
+import {dress,boxUV,windows} from './materials.js';
 import {skin} from './jetty.js';
 import D from './stsdata.js';
 const FAR=1900,LAT=85,PUSH=24,Z1=-40.1,MEET=240,TUG=16.6,LIFT=1.8,RISE=1.6,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
@@ -22,7 +22,7 @@ const curve=(pts,p)=>{const c=new T.CatmullRomCurve3(pts,false,'centripetal');co
 export class STS{
   constructor(J){this.jR=J.jR;this.jA=J.jA;this.fld=J.flora.map;this.wT=J.flora.wT;this.g=new T.Group();this.g.visible=false;this.mo=new T.Group();this.g.add(this.mo);this.state='laut';this.ready=false;this.d=FAR;this.lat=LAT;this.v=0;this.haze=1;this.b=this.r=this.m=this.h=this.q=this.tw=this.s=this.p=0;this.lift=0;this.vl=0;this.off=false;this.flow=U(0);this.time=U(0);this.tags=[];this.tg=[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)];this.out=false}
   async load(url,parse,an,rope,pat){
-    const g=await parse(await fetch(url)),m=g.scene;m.updateMatrixWorld(true);const ms=[],inv=new T.Matrix4();m.traverse(o=>o.isMesh&&ms.push(o));let n=0;for(const o of ms){boxUV(o,inv,false);o.castShadow=o.receiveShadow=true;if(++n%12===0)await pause()}
+    const g=await parse(await fetch(url)),m=g.scene;m.updateMatrixWorld(true);const ms=[],inv=new T.Matrix4();m.traverse(o=>o.isMesh&&ms.push(o));let n=0;for(const o of ms){boxUV(o,inv,false);windows(o,o.name+(o.parent?.name||''));o.castShadow=o.receiveShadow=true;if(++n%12===0)await pause()}
     const hose=new T.MeshStandardMaterial({name:'Cargo_Hose',color:0x15171a,roughness:.62});await dress(ms,an,()=>{});
     // selang: karet bergelang, kerah kuning di puncak lengkung, dan denyut kuning saat minyak mengalir
     hose.onBeforeCompile=s=>{s.uniforms.fl=this.flow;s.uniforms.tm=this.time;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vH;').replace('#include <begin_vertex>','#include <begin_vertex>\nvH=uv;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vH;uniform float fl,tm;').replace('#include <color_fragment>',`#include <color_fragment>
